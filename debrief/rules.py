@@ -104,8 +104,10 @@ def classifica(rec: dict, cfg: dict) -> dict:
     escl = cr.get("esclusioni_pertinenza", [])
     if any(anchor_regex(e).search(text) for e in escl) and punteggi["colon-retto"] > 0:
         punteggi["colon-retto"] = 0.0
-    # Termini peritoneali senza ancora colorettale: carcinosi di altra origine (gastrica...)
-    perit = set(cr.get("termini_peritoneali", []))
+    # Termini peritoneali senza ancora colorettale: carcinosi di altra origine (gastrica...).
+    # 29/11/2026: stessa regola per i termini deboli ('anastomotic leak'), che senza ancora
+    # colorettale agganciavano l'anastomosi vescico-uretrale dopo prostatectomia.
+    perit = set(cr.get("termini_peritoneali", [])) | set(cr.get("termini_deboli", []))
     if perit & set(hits["colon-retto"]) and not any(
             anchor_regex(a).search(text) for a in cr.get("ancore_colorettali", [])):
         pesi = {t: p for p, lista in cr["termini"].items() for t in lista}

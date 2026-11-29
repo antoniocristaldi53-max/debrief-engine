@@ -352,3 +352,34 @@ def test_riviste_aggiunte_27_11_per_la_proctologia():
     _, r = score(rec("Microfragmented autologous adipose tissue for perianal fistula in Crohn's "
                      "disease: randomized trial", rivista="J Crohns Colitis"), "proctologia")
     assert r["area"] == "proctologia"
+
+
+# --- 29/11/2026: 'anastomotic leak' senza ancora colorettale --------------------------------
+VUA = ("Vesicourethral anastomotic (VUA) leakage is a frequent complication after robot-assisted "
+       "radical prostatectomy (RARP). We retrospectively analysed 475 consecutive men undergoing "
+       "RARP. A retrograde cystogram with incremental filling was performed on postoperative day "
+       "6-7. Leakage was found in 106 patients (22.3%). Prostate volume, bladder neck "
+       "reconstruction and pT3 stage were independent predictors of VUA leakage.")
+
+
+def test_anastomosi_vescico_uretrale_fuori_dal_colon_retto():
+    # caso del 29/11/2026: PMID 43102693 (J Robot Surg) finiva in colon-retto con 0,9 punti
+    _, cl = score(rec("Vesicourethral anastomotic leakage after robot-assisted radical "
+                      "prostatectomy: predictors and prognostic value of filling volume",
+                      abstract=VUA, rivista="J Robot Surg"), "colon-retto")
+    assert cl["punteggi_aree"]["colon-retto"] == 0
+    assert cl["area"] != "colon-retto"
+
+
+def test_deiscenza_colorettale_resta_nel_colon_retto():
+    _, cl = score(rec("Anastomotic leak after low anterior resection for rectal cancer"),
+                  "colon-retto")
+    assert cl["area"] == "colon-retto"
+    assert "anastomotic leak" in cl["termini"]
+
+
+def test_deiscenza_esofagea_non_prende_punti_colorettali():
+    _, cl = score(rec("Anastomotic leakage after minimally invasive esophagectomy"),
+                  "eso-gastrico")
+    assert cl["area"] == "eso-gastrico"
+    assert cl["punteggi_aree"]["colon-retto"] == 0

@@ -180,6 +180,10 @@ aree:
     termini_peritoneali: [peritoneal metastases, HIPEC, cytoreductive, peritonectomy]
     ancore_colorettali: [colorectal, colon, rectal, rectum, sigmoid, cecal, caecal, appendi,
                          pseudomyxoma, mesorectal, proctectomy, colectomy, hemicolectomy]
+    # 29/11/2026: anche 'anastomotic leak' conta per il colon-retto solo con un'ancora colorettale.
+    # «Vesicourethral anastomotic leakage after robot-assisted radical prostatectomy» (J Robot Surg,
+    # PMID 43102693) finiva in colon-retto con 0,9 punti dal solo 'anastomotic leakage'.
+    termini_deboli: [anastomotic leak]
   eso-gastrico:
     label: "Esofago-gastrico"
     scalini: [3, 7, 10, 14]

@@ -80,6 +80,8 @@ termini peritoneali.
   indicizzate solo come Review: restano senza penalità.
 - `aree.colon-retto.termini_peritoneali`: HIPEC, cytoreductive, peritoneal metastases e peritonectomy
   contano per il colon-retto solo con un'ancora colorettale o appendicolare (`ancore_colorettali`).
+- `aree.colon-retto.termini_deboli`: anche `anastomotic leak` richiede un'ancora colorettale
+  (29/11/2026, anastomosi vescico-uretrale dopo prostatectomia finita in colon-retto).
 
 Prova sul recupero del 18/11 (729 record): PERISCOPE II passa a eso-gastrico; escono dal colon-retto
 anche una serie PIPAC sul mesotelioma e un consenso PSOGI generico senza riferimenti colorettali
