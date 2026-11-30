@@ -179,11 +179,23 @@ aree:
     # colon-retto con 2,4 punti peritoneali contro 2,0 gastrici.
     termini_peritoneali: [peritoneal metastases, HIPEC, cytoreductive, peritonectomy]
     ancore_colorettali: [colorectal, colon, rectal, rectum, sigmoid, cecal, caecal, appendi,
-                         pseudomyxoma, mesorectal, proctectomy, colectomy, hemicolectomy]
+                         pseudomyxoma, mesorectal, proctectomy, colectomy, hemicolectomy,
+                         # 30/11/2026: con 'stoma' debole, le stomie intestinali restano ancore
+                         ileostom, colostom, Hartmann, stoma reversal, stoma closure]
     # 29/11/2026: anche 'anastomotic leak' conta per il colon-retto solo con un'ancora colorettale.
     # «Vesicourethral anastomotic leakage after robot-assisted radical prostatectomy» (J Robot Surg,
     # PMID 43102693) finiva in colon-retto con 0,9 punti dal solo 'anastomotic leakage'.
-    termini_deboli: [anastomotic leak]
+    # 30/11/2026: anche 'stoma' conta solo con un'ancora colorettale. «Building Pediatric Surgical
+    # Capacity in LMICs: a neonatal surgery course» (World J Surg, PMID 43081898) finiva in
+    # colon-retto con 0,7 punti dal solo 'stoma formation'.
+    termini_deboli: [anastomotic leak, stoma]
+    # 30/11/2026: il colon usato come condotto esofageo non è un'ancora colorettale.
+    # «Internal mammary vessels ... supercharged ileocolon interposition for esophageal
+    # reconstruction» (Langenbecks Arch Surg, PMID 43043466) teneva 'anastomotic leak' grazie a
+    # 'colon' in 'supercharged colon interposition'. Le frasi qui sotto si tolgono dal testo prima
+    # di cercare le ancore colorettali.
+    ancore_neutre: [colon interposition, colonic interposition, ileocolon interposition,
+                    ileocolic interposition, colon conduit, colonic conduit]
   eso-gastrico:
     label: "Esofago-gastrico"
     scalini: [3, 7, 10, 14]
@@ -191,7 +203,9 @@ aree:
       1.0: [esophagectomy, gastrectomy, gastric cancer, esophageal cancer,
             gastroesophageal junction, bariatric, sleeve gastrectomy, gastric bypass,
             fundoplication, achalasia]
-      0.9: [D2 lymphadenectomy, hiatal hernia, gastroesophageal reflux, esophagogastric]
+      0.9: [D2 lymphadenectomy, hiatal hernia, gastroesophageal reflux, esophagogastric,
+            # 30/11/2026: la sostituzione esofagea con colon (PMID 43043466) non aveva punti qui
+            esophageal reconstruction, colon interposition, colonic interposition]
       0.8: [Roux-en-Y, Barrett, GIST, POEM, obesity surgery, metabolic surgery, variceal]
       0.7: [tracheoesophageal, duodenal, LECS]
     # 19/11/2026: 'duodenal' e 'variceal' contano per l'eso-gastrico solo con un'ancora
@@ -214,6 +228,22 @@ aree:
             haemorrhoid, faecal incontinence, fistula in ano]
       0.9: [anal canal, perianal, anorectal, seton, LIFT procedure, anal sphincter, rectocele,
             obstructed defecation, pruritus ani, obstructed defaecation]
+
+# 30/11/2026: chirurgia neonatale fuori da tutte le aree. Il corso di chirurgia neonatale
+# (PMID 43081898), tolto 'stoma', finiva in eso-gastrico con 'duodenal' ('duodenal atresia')
+# ancorato da 'esophageal atresia'. Un record con questi termini non riceve un'area.
+esclusioni_globali: [neonatal surgery, neonatal surgical, atresia]
+
+# 30/11/2026: riammissione dei già usciti per le aree a basso volume. Parete e proctologia
+# uscivano vuote al tetto dei 28 giorni con 56/62 e 23/30 record già pubblicati: tutto MEDLINE
+# produce meno di 2 lavori di proctologia al giorno. Se al tetto l'area resta sotto
+# 'minimo_area', il motore riammette i PMID usciti in un'edizione di almeno 'dopo_giorni' giorni
+# prima (serve --seen-dir, che porta la data dell'edizione), marcati col segnale 'ripresa' e col
+# campo 'gia_uscito_il'. Con --seen (solo PMID, senza date) la riammissione non è possibile.
+riammissione:
+  aree: [parete, proctologia]
+  dopo_giorni: 22        # «oltre i 21 giorni»
+  massimo: 3             # al più quante riprese per area
 
 scarti:
   tipi_pubblicazione:   # PublicationType che portano allo scarto obbligatorio

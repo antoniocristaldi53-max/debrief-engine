@@ -124,3 +124,19 @@ sarebbero stati ripubblicati, perché i PMID già usciti coprono 29 giorni.
 - `J Crohns Colitis` (ECCO, tier 2) e `J Surg Res` (tier 3) nella query C e nella supplementare
   della proctologia, con prefissi DOI verificati.
 - Prova sull'edizione del 27/11: proctologia da 0 articoli a 28 giorni a 3 articoli a 14 giorni.
+
+## Confini e riprese (30/11/2026)
+
+- `stoma` diventa termine debole del colon-retto: conta solo con un'ancora colorettale. Fra le ancore
+  entrano ileostomia, colostomia, Hartmann, chiusura e reversal di stomia.
+- `ancore_neutre`: «colon interposition», «colon conduit» e simili si tolgono dal testo prima di cercare
+  le ancore colorettali. In eso-gastrico entrano `esophageal reconstruction` e `colon interposition`.
+- `esclusioni_globali`: chirurgia neonatale e atresie non ricevono un'area.
+- `riammissione`: per parete e proctologia, se al tetto dei 28 giorni l'area resta sotto 3 lavori nuovi,
+  il motore riammette fino a 3 PMID usciti in un'edizione di almeno 22 giorni prima (`pmid_ripresi`,
+  segnale `ripresa`, campo `gia_uscito_il`). Richiede `--seen-dir`. I nuovi vengono sempre prima.
+
+Effetto sul pool del 30/11 (1673 record a 28 giorni): 6 record cambiano area, tutti fuori dal colon-retto
+(pediatria, un visual abstract già scartato, la ricostruzione esofagea in eso-gastrico, la qualità di vita
+dopo laparotomia d'urgenza). Parete e proctologia passano da 0 a 3 articoli (3 riprese ciascuna),
+eso-gastrico da 2 a 3.

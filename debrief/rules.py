@@ -92,6 +92,10 @@ def classifica(rec: dict, cfg: dict) -> dict:
     ml = cfg["formula"]["boundary_max_len"]
     text = f'{rec["titolo_en"]} {rec["abstract"]}'
     punteggi, hits = {}, {}
+    # 30/11/2026: esclusioni globali (chirurgia neonatale): nessuna area
+    if any(anchor_regex(e).search(text) for e in cfg.get("esclusioni_globali", [])):
+        return {"area": None, "punteggi_aree": {k: 0.0 for k in cfg["aree"]}, "termini": [],
+                "aree_secondarie": []}
     for key, area in cfg["aree"].items():
         punteggi[key], hits[key] = area_keyword(text, area["termini"], ml)
     # Confine HPB: termine colorettale senza ancora HPB -> fuori dall'HPB
@@ -108,8 +112,12 @@ def classifica(rec: dict, cfg: dict) -> dict:
     # 29/11/2026: stessa regola per i termini deboli ('anastomotic leak'), che senza ancora
     # colorettale agganciavano l'anastomosi vescico-uretrale dopo prostatectomia.
     perit = set(cr.get("termini_peritoneali", [])) | set(cr.get("termini_deboli", []))
+    # 30/11/2026: il colon come condotto esofageo ('colon interposition') non è un'ancora
+    testo_ancore = text
+    for frase in cr.get("ancore_neutre", []):
+        testo_ancore = re.sub(re.escape(frase), " ", testo_ancore, flags=re.I)
     if perit & set(hits["colon-retto"]) and not any(
-            anchor_regex(a).search(text) for a in cr.get("ancore_colorettali", [])):
+            anchor_regex(a).search(testo_ancore) for a in cr.get("ancore_colorettali", [])):
         pesi = {t: p for p, lista in cr["termini"].items() for t in lista}
         tolti = [t for t in hits["colon-retto"] if t in perit]
         punteggi["colon-retto"] = round(max(0.0, punteggi["colon-retto"]
@@ -156,6 +164,8 @@ def segnali(rec: dict, cfg: dict) -> list[str]:
                               f'{rec["titolo_en"]} {rec["abstract"]}', re.I) \
             and not re.search(s["abstract_strutturato"], rec["abstract"]):
         out.append("revisione_narrativa")
+    if rec.get("gia_uscito_il"):
+        out.append("ripresa")   # 30/11/2026: riammesso dopo 21 giorni (vedi config riammissione)
     # 24/11/2026: resoconto di congresso (sintesi senza dati originali)
     if not {"linea_guida", "linea_guida_da_titolo"} & set(out) \
             and re.search(s["congresso_titolo"], rec["titolo_en"], re.I) \

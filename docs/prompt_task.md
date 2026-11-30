@@ -20,7 +20,7 @@ python -m debrief.pipeline --seen-dir <seen_dir> --out candidati.json --verifica
 - Se i test falliscono, non usare il motore: stessa regola, niente edizione e notifica.
 - Le E-utilities NCBI possono rispondere "API rate limit exceeded": il motore riprova da solo; se esce con errore, rilancia una volta.
 
-`candidati.json` contiene per ogni area: `finestra` (stringa già pronta per il campo omonimo), `espressione_sintesi` («nelle ultime 72 ore», «nell'ultima settimana»…), `scalino_giorni`, `tetto_raggiunto`, `tentativi_scalini` (quanti in finestra, scarti, già usciti e selezionabili per ogni scalino provato), `valutati`, `pmid_oltre_14_giorni`, gli `articoli` (top-7 già ordinata per score, con rank, abstract, rivista, tier, tipi, DOI, PMID, segnali e componenti dello score) e fino a 5 `riserve`. Contiene anche `recupero.verifica_sigle` (somma per rivista contro unione, riviste a zero, sigle sospette), `scarti_obbligatori` e `scartati_deduplica`. Leggilo con jq per area, non tutto insieme.
+`candidati.json` contiene per ogni area: `finestra` (stringa già pronta per il campo omonimo), `espressione_sintesi` («nelle ultime 72 ore», «nell'ultima settimana»…), `scalino_giorni`, `tetto_raggiunto`, `tentativi_scalini` (quanti in finestra, scarti, già usciti e selezionabili per ogni scalino provato), `valutati`, `pmid_oltre_14_giorni`, `pmid_ripresi` (con `riammissibili` nell'ultimo tentativo), gli `articoli` (top-7 già ordinata per score, con rank, abstract, rivista, tier, tipi, DOI, PMID, segnali e componenti dello score) e fino a 5 `riserve`. Contiene anche `recupero.verifica_sigle` (somma per rivista contro unione, riviste a zero, sigle sospette), `scarti_obbligatori` e `scartati_deduplica`. Leggilo con jq per area, non tutto insieme.
 
 === PASSO 3 — LAVORO EDITORIALE PER AREA ===
 Le areaKey sono: hpb, parete, colon-retto, eso-gastrico, proctologia.
@@ -28,7 +28,8 @@ Le areaKey sono: hpb, parete, colon-retto, eso-gastrico, proctologia.
 2. **Escludi per pertinenza** solo ciò che è palesemente fuori area (es. oncologia ginecologica agganciata da termini peritoneali, epatologia pediatrica non chirurgica), dichiarandolo in "nota". Un `segnali` con `linea_guida_da_titolo` significa che il motore ha applicato il peso 1,2 riconoscendo la linea guida dal titolo: verifica dall'abstract che sia davvero una linea guida o un consenso e non uno studio che ne discute una; se non lo è, dillo in "nota".
 3. **Selezionati** = articoli che pubblichi (al massimo 7). Se escludi qualcosa e restano riserve, usale. Non inventare contenuti per arrivare a 3: se il motore dà meno di 3 articoli al tetto della categoria, pubblica l'area così e spiega in "nota" con i numeri di `tentativi_scalini` (esaurimento del pool o scarsità di indicizzazione).
 4. **Articoli oltre i 14 giorni** (`pmid_oltre_14_giorni`): nel campo "tipo" aggiungi in coda la data EDAT fra parentesi, es. "Coorte retrospettiva (indicizzato il 02/10/2026)", e in "nota" scrivi che lo scalino supera i 14 giorni.
-5. **DOI**: se `doi_plausibile` è false, segnalalo in "nota".
+5. **Riprese** (`pmid_ripresi`, segnale `ripresa`, campo `gia_uscito_il`): solo parete e proctologia, solo quando al tetto dei 28 giorni l'area resta sotto 3 lavori nuovi. Sono lavori già pubblicati in un'edizione di almeno 22 giorni prima, riammessi dal motore per completare fino a 3; i nuovi vengono sempre prima. Nel campo "tipo" aggiungi in coda «(ripresa, già uscito il GG/MM/AAAA)», in "nota" scrivi quante sono le riprese e perché. Il take-home va riscritto dall'abstract, non copiato dall'edizione precedente. Puoi escludere una ripresa con gli stessi criteri di pertinenza degli altri lavori.
+6. **DOI**: se `doi_plausibile` è false, segnalalo in "nota".
 6. **Riviste tier 3 aggiunte il 16/11/2026** (BMC Surg, Am Surg, ANZ J Surg, Ann R Coll Surg Engl, Can J Surg, J Robot Surg, J Laparoendosc Adv Surg Tech A, Ann Coloproctol, Ann Gastroenterol Surg, J Abdom Wall Surg): servono a non lasciare vuote le aree a basso volume. Pubblicale con lo stesso metro delle altre; se un lavoro di queste riviste è debole (serie piccola, descrittivo, nessun esito chirurgico) e non ci sono alternative, pubblicalo dicendolo in "rilevanza" oppure escludilo dichiarandolo in "nota", non promuoverlo per riempire.
 
 === PASSO 4 — ARRICCHIMENTO (connettori) ===
@@ -51,7 +52,7 @@ In "nota" riporta sempre, in una riga, che i candidati vengono dal motore debrie
 
 **VERIFICA PRIMA DI CHIUDERE**
 1. Rileggi i cinque documenti scritti e confrontali con quanto hai composto (lo score salvato come intero è una normalizzazione innocua).
-2. Nessun PMID pubblicato oggi compare negli articoli[].pmid dei documenti di `<seen_dir>` (estraili con `jq -r '.articoli[]?.pmid' <seen_dir>/edizioni/*.json`: il campo "data" dei documenti è la data dell'edizione, una stringa); nessun PMID in due aree.
+2. Nessun PMID pubblicato oggi compare negli articoli[].pmid dei documenti di `<seen_dir>` (estraili con `jq -r '.articoli[]?.pmid' <seen_dir>/edizioni/*.json`: il campo "data" dei documenti è la data dell'edizione, una stringa), salvo quelli in `pmid_ripresi`, la cui ultima uscita deve essere di almeno 22 giorni prima; nessun PMID in due aree.
 3. Ogni articolo ha DOI e PMID non vuoti.
 4. Per ogni area il numero di "articoli" coincide con "selezionati"; le aree sotto 3 hanno `tetto_raggiunto` true e lo dichiarano.
 

@@ -1,5 +1,6 @@
 """Test sui casi reali che il prompt del task documenta come errori già commessi."""
 import datetime as dt
+import json
 
 import pytest
 from lxml import etree
@@ -383,3 +384,94 @@ def test_deiscenza_esofagea_non_prende_punti_colorettali():
                   "eso-gastrico")
     assert cl["area"] == "eso-gastrico"
     assert cl["punteggi_aree"]["colon-retto"] == 0
+
+
+# --- 30/11/2026 -----------------------------------------------------------------------------
+NEONATALE = 'BACKGROUND: We report our experience of delivering a neonatal surgical course in low- and middle-income countries (LMICs) since 2008.\nMATERIALS AND METHODS: The course partnered with local professional bodies to facilitate hands-on workshops. Animal and hybrid models were developed to simulate small bowel anastomosis, gastrostomy, stoma formation, and repairs for duodenal and esophageal atresia. Workshops held in 2022-2024 were evaluated via participant feedback questionnaires. Participants were asked to rate their confidence in performing each procedure both before and after the course.\nRESULTS: Over 16\xa0years (2008-2024), 26 workshops were held across 19 LMICs, with a median of 25 participants per workshop (range: 10-72). 94 participants provided feedback during 2022-2024 workshops. Most participants found the course highly relevant (n\xa0=\xa077, 82%) and rated the information presented as extremely clear (n\xa0=\xa070, 75%). They reported an increase in their confidence in performing bowel anastomosis, gastrostomy, and duodenal atresia by 30%-45%. The highest percentage increase (65%) in confidence was observed for esophageal atresia repair.\nCONCLUSION: These courses were highly rated by participants and significantly increased their confidence in performing the respective surgical procedures.'
+ESOFAGO_COLON = 'INTRODUCTION: Esophageal reconstruction remains challenging when conventional conduits are unavailable or unsuitable. Supercharged colon interposition may improve graft perfusion; however, optimal recipient vessels remain debated, particularly when cervical vessels cannot be used because of previous surgery, radiation therapy, or scarring. This single-center study describes a technical modification of the supercharged ileocolon technique, using the internal mammary vessels as recipient vessels via a minimally invasive, sternotomy-free intercostal approach.\nPATIENTS AND METHODS: Between 1995 and October 2024, nearly 1,000 esophageal resections were performed at our institution. Microsurgical reconstruction was required in 49 cases (38 free jejunal grafts, 11 supercharged colon interpositions); among the latter, 7 patients underwent supercharged ileocolon interposition using the internal mammary vessels as recipient vessels. Data were extracted retrospectively from a prospectively maintained institutional database. Given the small sample size, no formal statistical analysis was performed; results are reported descriptively as absolute numbers, with percentages given as supplementary information only.\nRESULTS: Among 7 patients (mean age 42 years; range 18-76), 2 delayed primary and 5 secondary reconstructions were performed. Five of 7 patients (71.4%) had an uneventful postoperative course with satisfactory swallowing function. One patient (14.3%) developed an anastomotic leak that progressed to sepsis and death, and one patient (14.3%) developed graft thrombosis requiring graft removal. The internal mammary vessels were accessed through a left second-intercostal-space approach, in most cases without rib resection.\nDISCUSSION: This study describes a technical modification of the previously established supercharged colon interposition technique - the use of internal mammary vessels as recipient vessels via a sternotomy-free intercostal route - rather than a fundamentally new reconstructive principle. It provides structured early clinical data supporting the technical feasibility of this approach in patients with unsuitable cervical vessels, while confirming that this remains a high-risk salvage procedure.\nCONCLUSION: Supercharged ileocolon reconstruction using internal mammary vessels accessed via an intercostal approach is technically feasible and represents a useful addition to the reconstructive armamentarium when cervical recipient vessels are unavailable. The small sample size and retrospective design preclude conclusions regarding efficacy or superiority; larger series with long-term follow-up are required.'
+
+
+def test_corso_di_chirurgia_neonatale_fuori_da_tutte_le_aree():
+    # PMID 43081898 (World J Surg): colon-retto con 0,7 dal solo 'stoma'; tolto 'stoma'
+    # sarebbe finito in eso-gastrico con 'duodenal atresia' ancorato da 'esophageal atresia'
+    _, cl = score(rec('Building Pediatric Surgical Capacity in Low-Middle Income Countries: A 16-Year Experience of a Neonatal Surgery Course.', abstract=NEONATALE, rivista="World J Surg"), "colon-retto")
+    assert cl["area"] is None
+
+
+def test_stoma_senza_ancora_colorettale_non_conta():
+    _, cl = score(rec("Stoma site marking by nurses before emergency laparotomy"), "colon-retto")
+    assert cl["punteggi_aree"]["colon-retto"] == 0
+
+
+def test_stoma_con_ancora_colorettale_conta():
+    _, cl = score(rec("Stoma reversal after anterior resection for rectal cancer"), "colon-retto")
+    assert cl["area"] == "colon-retto"
+    assert "stoma" in cl["termini"]
+
+
+def test_colon_come_condotto_esofageo_va_in_eso_gastrico():
+    # PMID 43043466 (Langenbecks Arch Surg): 'anastomotic leak' teneva il colon-retto grazie a
+    # 'colon' in 'supercharged colon interposition'
+    _, cl = score(rec('Internal mammary vessels as recipient vessels in supercharged ileocolon interposition for esophageal reconstruction: a single-center early technical experience.', abstract=ESOFAGO_COLON, rivista="Langenbecks Arch Surg"),
+                  "eso-gastrico")
+    assert cl["punteggi_aree"]["colon-retto"] == 0
+    assert cl["area"] == "eso-gastrico"
+
+
+def test_deiscenza_dopo_colectomia_resta_nel_colon_retto_con_ancore_neutre():
+    _, cl = score(rec("Anastomotic leak after colectomy: colon conduit perfusion is not the "
+                      "issue"), "colon-retto")
+    assert cl["area"] == "colon-retto"
+
+
+def _riammissione_run(monkeypatch, seen_date, n_nuovi=1):
+    """Pipeline su record finti: parete con n_nuovi lavori nuovi e 3 già usciti."""
+    base = []
+    for i in range(n_nuovi + 3):
+        r = rec(f"Inguinal hernia repair outcomes {i}", rivista="Hernia",
+                edat="2026-11-25T10:00:00", pmid=str(100 + i))
+        r.update(scarto=None, doi_plausibile=True, **rules.classifica(r, CFG))
+        base.append(r)
+    monkeypatch.setattr(pipeline, "recupera", lambda *a, **k: [dict(x) for x in base])
+    monkeypatch.setattr(pipeline, "prepara", lambda recs, cfg, now: recs)
+    seen = set(seen_date)
+    return pipeline.run(dt.date(2026, 11, 30), dt.datetime(2026, 11, 30, 9, 30,
+                        tzinfo=pipeline.ROMA), seen, CFG, seen_date=seen_date)["aree"]["parete"]
+
+
+def test_riammissione_dopo_21_giorni_completa_fino_a_3(monkeypatch):
+    # 101 uscito 22 giorni fa (riammesso), 102 e 103 uscito 10 giorni fa (no)
+    out = _riammissione_run(monkeypatch, {"101": "2026-11-08", "102": "2026-11-20",
+                                           "103": "2026-11-20"})
+    pm = [a["pmid"] for a in out["articoli"]]
+    assert pm[0] == "100"                      # i nuovi sempre prima
+    assert out["pmid_ripresi"] == ["101"]
+    a = out["articoli"][1]
+    assert a["gia_uscito_il"] == "2026-11-08" and "ripresa" in a["segnali"]
+    assert "102" not in pm and "103" not in pm
+
+
+def test_riammissione_mai_sopra_il_minimo(monkeypatch):
+    # 3 nuovi: l'area è già a 3, nessuna ripresa anche se ce ne sono di riammissibili
+    out = _riammissione_run(monkeypatch, {"103": "2026-11-01", "104": "2026-11-01",
+                                           "105": "2026-11-01"}, n_nuovi=3)
+    assert out["pmid_ripresi"] == []
+
+
+def test_riammissione_senza_date_non_avviene(monkeypatch):
+    out = _riammissione_run(monkeypatch, {"101": "", "102": "", "103": ""})
+    assert out["pmid_ripresi"] == []
+
+
+def test_seen_date_tiene_l_ultima_uscita(tmp_path):
+    (tmp_path / "a.json").write_text(json.dumps({"data": "2026-11-01", "articoli": [{"pmid": "9"}]}))
+    (tmp_path / "b.json").write_text(json.dumps({"data": {"data": "2026-11-20",
+                                                          "articoli": [{"pmid": "9"}]}}))
+    assert pipeline.leggi_seen_date(tmp_path) == {"9": "2026-11-20"}
+
+
+def test_chiusura_di_stomia_e_reversal_di_hartmann_restano_nel_colon_retto():
+    for tit in ("Pursestring closure in stoma reversal: a milestone in stoma care",
+                "Anvil through the stoma in robotic Hartmann's reversal"):
+        _, cl = score(rec(tit), "colon-retto")
+        assert cl["area"] == "colon-retto", tit

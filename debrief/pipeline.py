@@ -91,8 +91,22 @@ def prepara(recs: list[dict], cfg: dict, now_naive: dt.datetime) -> list[dict]:
     return out
 
 
+def riammessi(pool: list[dict], seen_date: dict[str, str], date: dt.date, usati: set[str],
+              cfg: dict) -> list[dict]:
+    """30/11/2026: PMID già usciti ma in un'edizione di almeno 'dopo_giorni' giorni fa.
+    Ultima uscita = la data più recente fra le edizioni lette; senza date nessuna riammissione."""
+    ra = cfg.get("riammissione") or {}
+    soglia = date - dt.timedelta(days=ra.get("dopo_giorni", 10**6))
+    out = []
+    for r in pool:
+        d = seen_date.get(r["pmid"])
+        if d and r["pmid"] not in usati and dt.date.fromisoformat(d[:10]) <= soglia:
+            out.append({**r, "gia_uscito_il": d[:10]})
+    return out
+
+
 def run(date: dt.date, now: dt.datetime, seen: set[str], cfg: dict,
-        verifica: bool = False) -> dict:
+        verifica: bool = False, seen_date: dict[str, str] | None = None) -> dict:
     now_naive = now.astimezone(ROMA).replace(tzinfo=None)
     log: dict = {}
     base_from = date - dt.timedelta(days=13)
@@ -128,15 +142,31 @@ def run(date: dt.date, now: dt.datetime, seen: set[str], cfg: dict,
                               "selezionabili": len(validi)})
             if len(validi) >= f["minimo_area"]:
                 break
-        cand = []
-        for r in validi:
+        ripresi = []
+        ra = cfg.get("riammissione") or {}
+        if len(validi) < f["minimo_area"] and key in ra.get("aree", []) and seen_date:
+            ripresi = riammessi(dedup, seen_date, date, usati, cfg)
+            for r in ripresi:
+                r["segnali"] = rules.segnali(r, cfg)
+            tentativi[-1]["riammissibili"] = len(ripresi)
+        cand, cand_r = [], []
+        for r in validi + ripresi:
             kw = r["punteggi_aree"][key]
             p = rules.punteggio(r, kw, n, now_naive, cfg)
-            cand.append({**{k: r[k] for k in ("pmid", "doi", "titolo_en", "abstract", "rivista",
-                                              "rivista_sigla", "tipi", "edat", "autori",
-                                              "segnali", "doi_plausibile", "aree_secondarie")},
-                         "termini": r["termini"], "keyword": kw, **p})
+            c = {**{k: r[k] for k in ("pmid", "doi", "titolo_en", "abstract", "rivista",
+                                       "rivista_sigla", "tipi", "edat", "autori",
+                                       "segnali", "doi_plausibile", "aree_secondarie")},
+                 "termini": r["termini"], "keyword": kw, **p}
+            if r.get("gia_uscito_il"):
+                c["gia_uscito_il"] = r["gia_uscito_il"]
+                cand_r.append(c)
+            else:
+                cand.append(c)
         cand.sort(key=lambda c: (-c["score"], c["pmid"]))
+        # i nuovi vengono sempre prima; le riprese solo a completare fino a 'minimo_area'
+        cand_r.sort(key=lambda c: (-c["score"], c["pmid"]))
+        n_r = min(ra.get("massimo", 0), max(0, f["minimo_area"] - len(cand)))
+        cand = cand + cand_r[:n_r]
         top = cand[: f["top_n"]]
         for i, c in enumerate(top, 1):
             c["rank"] = i
@@ -153,6 +183,7 @@ def run(date: dt.date, now: dt.datetime, seen: set[str], cfg: dict,
             "valutati": len(validi), "selezionati": len(top),
             "tentativi_scalini": tentativi,
             "pmid_oltre_14_giorni": oltre14,
+            "pmid_ripresi": [c["pmid"] for c in top if c.get("gia_uscito_il")],
             "articoli": top, "riserve": extra,
         }
     scarti_tot = sum(1 for r in by_pmid.values() if r["scarto"])
@@ -166,18 +197,25 @@ def run(date: dt.date, now: dt.datetime, seen: set[str], cfg: dict,
     }
 
 
-def leggi_seen_dir(d: pathlib.Path) -> set[str]:
-    """PMID da una cartella di documenti di edizione. Accetta il documento nudo
-    ({"data": "AAAA-MM-GG", "articoli": [...]}) o incapsulato ({"data": {...}})."""
-    out: set[str] = set()
+def leggi_seen_date(d: pathlib.Path) -> dict[str, str]:
+    """PMID -> data dell'ultima edizione in cui è uscito, da una cartella di documenti di
+    edizione. Accetta il documento nudo ({"data": "AAAA-MM-GG", "articoli": [...]}) o
+    incapsulato ({"data": {...}})."""
+    out: dict[str, str] = {}
     for f in d.rglob("*.json"):
         doc = json.loads(f.read_text())
         if isinstance(doc.get("data"), dict):
             doc = doc["data"]
+        data = str(doc.get("data") or "")
         for a in doc.get("articoli") or []:
             if a.get("pmid"):
-                out.add(str(a["pmid"]).strip())
+                p = str(a["pmid"]).strip()
+                out[p] = max(out.get(p, ""), data)
     return out
+
+
+def leggi_seen_dir(d: pathlib.Path) -> set[str]:
+    return set(leggi_seen_date(d))
 
 
 def main(argv=None) -> int:
@@ -194,12 +232,14 @@ def main(argv=None) -> int:
         else dt.datetime.now(ROMA)
     date = dt.date.fromisoformat(a.date) if a.date else now.date()
     seen = set()
+    seen_date: dict[str, str] = {}
     if a.seen:
         seen = {l.strip() for l in open(a.seen) if l.strip()}
     if a.seen_dir:
-        seen |= leggi_seen_dir(pathlib.Path(a.seen_dir))
+        seen_date = leggi_seen_date(pathlib.Path(a.seen_dir))
+        seen |= set(seen_date)
         print(f"seen: {len(seen)} PMID", file=sys.stderr)
-    res = run(date, now, seen, load_cfg(), a.verifica_sigle)
+    res = run(date, now, seen, load_cfg(), a.verifica_sigle, seen_date)
     pathlib.Path(a.out).write_text(json.dumps(res, ensure_ascii=False, indent=1))
     for k, v in res["aree"].items():
         print(f'{k:13s} {v["finestra"]:55s} sel {v["selezionati"]}  valutati {v["valutati"]}')
