@@ -168,3 +168,37 @@ Modifiche:
 Effetto sui candidati del 01/12: PDE4 49,6 → 42,2, TOO 57,3 → 42,7; entrambi restano in top-7.
 Sui due file di backtest cambia solo la revisione sulla colecistite perforata (PMID 42869210, titolo
 «a narrative review» con abstract strutturato), che ora è marcata narrativa: vero positivo.
+
+## Numerosità: grandi coorti, piccole serie, studi preclinici (01/12/2026)
+
+Nelle note editoriali le correzioni più frequenti erano tre: i grandi studi su database in riviste
+tier 2-3 finivano troppo in basso, le piccole serie troppo in alto, i lavori preclinici in riviste tier 1
+in testa all'area. Taratura sull'ordine editoriale di 88 edizioni con almeno 3 articoli
+(02/11-01/12/2026, 544 articoli, abstract riscaricati da PubMed): il redattore promuoveva in media di
+1,15 posizioni gli studi tier 3 con almeno 1.000 pazienti e retrocedeva le serie sotto 100 pazienti
+(−0,56); i 5 preclinici pubblicati erano retrocessi di 1,8 posizioni e un sesto escluso.
+
+- `rules.n_pazienti`: numerosità dall'abstract (numero entro tre parole da un'unità clinica:
+  patients, repairs, resections, reports…, oppure «n = …»; separatori delle migliaia compresi).
+  Si prende il massimo. Esclusi tassi («per 100,000»), anni, numeri approssimati («nearly 1,000»,
+  di solito il volume del centro). Ogni candidato ha il campo `n_pazienti` (null se non trovato).
+- `grande_coorte` (n ≥ `formula.numerosita.grande_coorte_min`, 2.000): in rivista tier 2-3 il peso
+  della rivista sale di una fascia.
+- `piccola_serie` (n < 100): × 0,85, esclusi RCT, metanalisi, revisioni sistematiche, PublicationType
+  Clinical Trial e testi con «randomly assigned», «were randomized», fase I-III, single-arm.
+- `preclinico` (una parola di modello animale/in vitro nel titolo o due nell'abstract, senza grande
+  coorte): × 0,75, come i case report.
+
+Soglie scelte su griglia (grande coorte 1.000-5.000, piccola serie 50-100, penalità 0,75-0,92) e
+verificate separatamente sulle due metà del mese. Concordanza con l'ordine editoriale (tau di Kendall
+media per edizione): da 0,441 a 0,461 (prima metà 0,372 → 0,381, seconda 0,481 → 0,506); primo
+classificato coincidente con quello del redattore in 46 edizioni su 88 (prima 42).
+
+Candidati del 01/12: NCDB su 24.392 PDAC 47,6 → 56,4; prospettico su 2.574 riparazioni (BJS Open)
+46,0 → 54,8; SEER su 64.493 GEP-NEN 30,7 → 39,5, entra in top-7 al posto del case report su
+May-Thurner; modello murino sul colangiocarcinoma 51,3 → 38,5; fluorescenza NIR su 34 pazienti
+61,9 → 52,6. Il fase II FLOT (54 pazienti) resta senza penalità. Backtest: cambia una sola top-7
+(HPB del 14/10).
+
+Limiti noti: per le coorti con matching il massimo è il campione prima del matching; per i lavori
+senza unità riconoscibile `n_pazienti` è null e non scatta nulla.

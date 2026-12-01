@@ -41,6 +41,48 @@ LINEA_GUIDA_NO = re.compile(r"\b(adherence|compliance|concordance|implementation
 LINEA_GUIDA_PRATICA = re.compile(r"\b(guidelines?|position statement|recommendations)\b", re.I)
 
 
+# 01/12/2026: numerosità dello studio dall'abstract. Numero (anche con separatori delle migliaia:
+# 24,392 / 24 392 / 24.392) seguito entro tre parole da un sostantivo di unità clinica, oppure
+# «n = 1,253». Si prende il massimo: per una metanalisi è il totale aggregato, per una coorte
+# il campione prima del matching. Esclusi tempi e misure fra numero e sostantivo, i tassi
+# («per 100,000 persons»), gli anni («between 2010 and 2019 patients» non esiste, ma «in 2019
+# patients» sì) e i numeri approssimati, che di solito sono il volume del centro
+# («nearly 1,000 esophageal resections» in una serie di 7 pazienti, PMID 43043466).
+_NUM = r"(\d{1,3}(?:[,    ]\d{3})+|\d{1,3}(?:\.\d{3})+(?!\d)|\d+)"
+_UNITA = (r"patients|participants|subjects|individuals|cases|procedures|operations|repairs|"
+          r"resections|hernias|adults|women|men|children|persons|people|invitees|recipients|"
+          r"donors|survivors|hepatectomies|gastrectomies|esophagectomies|colectomies|"
+          r"pancreatoduodenectomies|pancreaticoduodenectomies|cholecystectomies|appendectomies|"
+          r"admissions|encounters|episodes|hospitalizations|discharges|reports|records")
+_TEMPO = r"(?:months?|years?|days?|weeks?|hours?|minutes?|mg|ml|cm|mm|kg|%)"
+_N_UNITA = re.compile(_NUM + r"\s+(?:(?!" + _TEMPO + r"\b)[A-Za-z][A-Za-z-]*\s+){0,3}?(?:"
+                      + _UNITA + r")\b(?!-)", re.I)
+_N_UGUALE = re.compile(r"\b[nN]\s*=\s*" + _NUM)
+
+
+def _intero(s: str) -> int:
+    return int(re.sub(r"[,.    ]", "", s))
+
+
+def n_pazienti(rec: dict) -> int | None:
+    if "n_pazienti" in rec:
+        return rec["n_pazienti"]
+    text = f'{rec["titolo_en"]} {rec["abstract"]}'
+    vals = []
+    for m in _N_UNITA.finditer(text):
+        pre = text[max(0, m.start() - 14):m.start()].lower()
+        if re.search(r"\b(per|every)\s*$", pre) \
+                or re.search(r"\b(nearly|approximately|about|around|roughly)\s*$", pre):
+            continue
+        v = _intero(m.group(1))
+        if 1900 <= v <= 2035 and re.search(r"\b(in|since|from|to|and|through|until)\s*$", pre):
+            continue
+        vals.append(v)
+    vals += [_intero(m.group(1)) for m in _N_UGUALE.finditer(text)]
+    vals = [v for v in vals if 0 < v < 50_000_000]
+    return max(vals) if vals else None
+
+
 @lru_cache(maxsize=None)
 def anchor_regex(term: str) -> re.Pattern:
     """Ancora come inizio di parola: 'liver' non deve agganciare 'delivery'."""
@@ -179,6 +221,23 @@ def segnali(rec: dict, cfg: dict) -> list[str]:
             and (not re.search(s["abstract_strutturato"], rec["abstract"])
                  or re.search(s["revisione_narrativa_metodi"], rec["abstract"], re.I)):
         out.append("revisione_narrativa")
+    # 01/12/2026: numerosità (vedi n_pazienti e formula.numerosita)
+    nf = cfg["formula"].get("numerosita") or {}
+    n = n_pazienti(rec)
+    if nf:
+        grande = n is not None and n >= nf["grande_coorte_min"]
+        if grande:
+            out.append("grande_coorte")
+        elif n is not None and n < nf["piccola_serie_max"] \
+                and not {"rct", "metanalisi", "revisione_sistematica"} & set(out) \
+                and not any(t.startswith("Clinical Trial") for t in rec["tipi"]) \
+                and not re.search(s["revisione_sistematica_testo"] + "|" + s["trial_testo"],
+                                  f'{rec["titolo_en"]} {rec["abstract"]}', re.I):
+            out.append("piccola_serie")
+        tit, ab = rec["titolo_en"], rec["abstract"]
+        if not grande and (len(re.findall(s["preclinico_testo"], tit, re.I)) >= 1
+                           or len(re.findall(s["preclinico_testo"], ab, re.I)) >= 2):
+            out.append("preclinico")
     if rec.get("gia_uscito_il"):
         out.append("ripresa")   # 30/11/2026: riammesso dopo 21 giorni (vedi config riammissione)
     # 24/11/2026: resoconto di congresso (sintesi senza dati originali)
@@ -204,6 +263,9 @@ def punteggio(rec: dict, kw: float, giorni_scalino: int, now: dt.datetime, cfg: 
     sg = rec.get("segnali", [])
     peso = f["peso_linee_guida"] if ("linea_guida" in sg or "linea_guida_da_titolo" in sg) \
         else cfg["tier_peso"][tier]
+    # 01/12/2026: un grande studio in rivista tier 2-3 sale di una fascia (non oltre il tier 1)
+    if "grande_coorte" in sg and peso < cfg["tier_peso"][1]:
+        peso = cfg["tier_peso"][max(1, tier - 1)]
     c_riv = peso / f["peso_linee_guida"]
     c_kw = min(kw, f["keyword_cap"]) / f["keyword_cap"]
     if rec["edat"]:
@@ -221,4 +283,5 @@ def punteggio(rec: dict, kw: float, giorni_scalino: int, now: dt.datetime, cfg: 
     return {"score": round(s, 1), "tier": tier, "c_rivista": round(c_riv, 3),
             "c_keyword": round(c_kw, 3), "c_recency": round(c_rec, 3),
             "ore_eta": round(ore, 1) if ore is not None else None,
-            "penalita_abstract": breve, "penalita_tipo": pen_tipo}
+            "penalita_abstract": breve, "penalita_tipo": pen_tipo,
+            "n_pazienti": n_pazienti(rec)}

@@ -506,3 +506,83 @@ def test_chiusura_di_stomia_e_reversal_di_hartmann_restano_nel_colon_retto():
                 "Anvil through the stoma in robotic Hartmann's reversal"):
         _, cl = score(rec(tit), "colon-retto")
         assert cl["area"] == "colon-retto", tit
+
+
+# --- 01/12/2026: numerosità, grandi coorti, piccole serie, preclinici ----------------------
+@pytest.mark.parametrize("testo,atteso", [
+    ("Of the 24,392 patients, 6932 (28.4%) underwent surgery within 1-14 days.", 24392),  # NCDB
+    ("A total of 2574 repairs (2233 patients; median age 72 years) were analysed.", 2574),
+    ("ResultsOf 11 223 patients, 136 were excluded.", 11223),     # spazio insecabile
+    ("Fistula was detected in 115/145 patients (grade 1 [n = 55]).", 145),
+    ("Five retrospective studies included 1,211 patients (493 hepatectomy, 718 nonsurgical).", 1211),
+    ("After matching, 6,827 patients remained in each cohort.", 6827),
+])
+def test_numerosita_estratta(testo, atteso):
+    assert rules.n_pazienti(rec("Study", abstract=testo)) == atteso
+
+
+@pytest.mark.parametrize("testo", [
+    "Patients treated between 2010 and 2019 were followed for a median of 24 months.",
+    "Incidence rose from 1.8 to 4.9 per 100,000 persons.",
+    # PMID 43043466: volume del centro, non campione dello studio
+    "Between 2019 and October 2024, nearly 1,000 esophageal resections were performed.",
+])
+def test_numerosita_non_estratta(testo):
+    assert rules.n_pazienti(rec("Study", abstract=testo)) is None
+
+
+def test_grande_coorte_in_tier3_sale_di_una_fascia():
+    # PMID 43111232 (BJS Open, tier 3, 46,0): prospettico multicentrico, promosso a rank 1
+    ab = ("BACKGROUND: chronic pain.\nMETHODS: prospective multicentre cohort.\nRESULTS: A total "
+          "of 2574 repairs (2233 patients) were analysed.")
+    r = rec("Chronic pain following inguinal hernia repair", abstract=ab, rivista="BJS Open")
+    assert "grande_coorte" in r["segnali"]
+    p = rules.punteggio(r, 2.0, 7, NOW, CFG)
+    assert p["c_rivista"] == pytest.approx(0.7 / 1.2, abs=1e-3)   # tier 2, non 3
+    assert p["n_pazienti"] == 2574
+    r1 = rec("Same", abstract=ab, rivista="Ann Surg")             # tier 1 resta tier 1
+    assert rules.punteggio(r1, 2.0, 7, NOW, CFG)["c_rivista"] == pytest.approx(1 / 1.2, abs=1e-3)
+
+
+def test_piccola_serie_penalizzata_ma_non_l_rct():
+    # PMID 43112735 (Surgery, 61,9): 34 pazienti, retrocesso dal redattore
+    ab = "METHODS: consecutive cohort.\nRESULTS: Seven of 34 patients developed grade B fistula."
+    serie = rec("Quantitative fluorescence of the pancreaticojejunostomy", abstract=ab)
+    assert "piccola_serie" in serie["segnali"]
+    assert rules.punteggio(serie, 2.0, 3, NOW, CFG)["penalita_tipo"] == 0.85
+    # PMID 43107949: RCT su 78 pazienti, nessuna penalità
+    rct = rec("Ultrasonic hemorrhoidectomy: a randomized controlled trial",
+              abstract="METHODS: A total of 78 patients were randomly assigned.",
+              tipi=("Journal Article", "Randomized Controlled Trial"))
+    assert "piccola_serie" not in rct["segnali"]
+
+
+def test_preclinico_penalizzato():
+    # PMID 43109984 (J Hepatol, 51,3): modello murino, escluso dal redattore il 01/12/2026
+    r = rec("Chronic stress promotes intrahepatic cholangiocarcinoma by depleting "
+            "Lactobacillus-derived indole-3-lactic acid",
+            abstract="METHODS: Two primary ICC mouse models were subjected to stress.\nRESULTS: "
+                     "In murine models, chronic stress accelerated tumor growth.",
+            rivista="J Hepatol")
+    assert "preclinico" in r["segnali"]
+    assert rules.punteggio(r, 2.0, 3, NOW, CFG)["penalita_tipo"] == 0.75
+    # uno studio clinico che cita un modello animale una sola volta non è preclinico
+    clin = rec("Outcomes after hepatectomy",
+               abstract="METHODS: 210 patients. Previous mouse data suggested benefit.")
+    assert "preclinico" not in clin["segnali"]
+
+
+def test_trial_di_fase_ii_non_e_piccola_serie():
+    # PMID 43112243 (BJS, fase II FLOT, 54 pazienti): promosso dal redattore
+    r = rec("Multicentre phase II study of neoadjuvant FLOT for oesophageal SCC",
+            abstract="RESULTS: Of the 54 patients enrolled into the trial, 53 were analysed.",
+            tipi=("Journal Article", "Clinical Trial, Phase II", "Multicenter Study"))
+    assert "piccola_serie" not in r["segnali"]
+
+
+def test_segnalazioni_maude_contano_come_unita():
+    # PMID 43108202: 617 segnalazioni MAUDE, «n = 70» è il campione di validazione
+    r = rec("Device failure mode in robotic cholecystectomy: FDA MAUDE analysis",
+            abstract="Of 617 reports, 89 involved harm; a blinded sample (n = 70) was reviewed.")
+    assert rules.n_pazienti(r) == 617
+    assert "piccola_serie" not in r["segnali"]
