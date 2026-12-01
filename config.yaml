@@ -29,6 +29,9 @@ formula:
   numerosita:
     grande_coorte_min: 2000
     piccola_serie_max: 100
+    # 01/12/2026 (sera): con appaiamento dichiarato (pairs, in each group, after matching) le regole
+    # usano il campione analizzato invece del totale di partenza; n_totale resta nel candidato
+    usa_appaiati: true
   top_n: 7
   candidati_extra: 5        # oltre la top-7, per permettere riordino editoriale
   minimo_area: 3

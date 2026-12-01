@@ -42,32 +42,56 @@ LINEA_GUIDA_PRATICA = re.compile(r"\b(guidelines?|position statement|recommendat
 
 
 # 01/12/2026: numerosità dello studio dall'abstract. Numero (anche con separatori delle migliaia:
-# 24,392 / 24 392 / 24.392) seguito entro tre parole da un sostantivo di unità clinica, oppure
-# «n = 1,253». Si prende il massimo: per una metanalisi è il totale aggregato, per una coorte
-# il campione prima del matching. Esclusi tempi e misure fra numero e sostantivo, i tassi
-# («per 100,000 persons»), gli anni («between 2010 and 2019 patients» non esiste, ma «in 2019
-# patients» sì) e i numeri approssimati, che di solito sono il volume del centro
-# («nearly 1,000 esophageal resections» in una serie di 7 pazienti, PMID 43043466).
-_NUM = r"(\d{1,3}(?:[,    ]\d{3})+|\d{1,3}(?:\.\d{3})+(?!\d)|\d+)"
+# 24,392 / 24 392 / 24.392, o in lettere fino a novantanove: «Six patients») seguito entro tre
+# parole da un sostantivo di unità clinica, oppure «n = 1,253», oppure il denominatore di una
+# frazione fra parentesi («14.3% (47/329)»). Il totale è il massimo: per una metanalisi è il
+# campione aggregato, per una coorte il campione prima dell'appaiamento. Esclusi tempi e misure
+# fra numero e sostantivo, i tassi («per 100,000 persons»), gli anni («in 2019 patients») e i
+# numeri approssimati, che di solito sono il volume del centro («nearly 1,000 esophageal
+# resections» in una serie di 7 pazienti, PMID 43043466).
+_SEP = "[,    ]"
+_CIFRE = r"\d{1,3}(?:" + _SEP + r"\d{3})+|\d{1,3}(?:\.\d{3})+(?!\d)|\d+"
+_UNITA_LETTERE = {w: i for i, w in enumerate(
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
+    "fifteen sixteen seventeen eighteen nineteen".split())}
+_DECINE = {w: 10 * (i + 2) for i, w in enumerate(
+    "twenty thirty forty fifty sixty seventy eighty ninety".split())}
+_LETTERE = (r"(?:" + "|".join(_DECINE) + r")(?:-(?:" + "|".join(list(_UNITA_LETTERE)[1:10]) + r"))?"
+            r"|" + "|".join(sorted(_UNITA_LETTERE, key=len, reverse=True)))
+_NUM = r"(" + _CIFRE + r"|(?<![A-Za-z-])(?:" + _LETTERE + r")(?![A-Za-z]))"
 _UNITA = (r"patients|participants|subjects|individuals|cases|procedures|operations|repairs|"
           r"resections|hernias|adults|women|men|children|persons|people|invitees|recipients|"
           r"donors|survivors|hepatectomies|gastrectomies|esophagectomies|colectomies|"
           r"pancreatoduodenectomies|pancreaticoduodenectomies|cholecystectomies|appendectomies|"
-          r"admissions|encounters|episodes|hospitalizations|discharges|reports|records")
+          r"admissions|encounters|episodes|hospitalizations|discharges|reports|records|"
+          r"candidates|veterans|beneficiaries|enrollees|controls|"
+          r"Canadians|Americans|Europeans|Koreans|Japanese|Chinese|Danes|Swedes|Norwegians|Finns")
+_DEMONIMI = r"Canadians|Americans|Europeans|Koreans|Japanese|Chinese|Danes|Swedes|Norwegians|Finns"
 _TEMPO = r"(?:months?|years?|days?|weeks?|hours?|minutes?|mg|ml|cm|mm|kg|%)"
-_N_UNITA = re.compile(_NUM + r"\s+(?:(?!" + _TEMPO + r"\b)[A-Za-z][A-Za-z-]*\s+){0,3}?(?:"
+_INTERMEDIE_NO = (r"of|groups?|cohorts?|arms?|types?|categories|centers?|centres?|hospitals?|"
+                  r"institutions?|studies|trials?|countries|times|subgroups?")
+_N_UNITA = re.compile(_NUM + r"\s+(?:(?!" + _TEMPO + r"\b|(?:" + _INTERMEDIE_NO
+                      + r")\b)[A-Za-z][A-Za-z-]*\s+){0,3}?(?:"
                       + _UNITA + r")\b(?!-)", re.I)
-_N_UGUALE = re.compile(r"\b[nN]\s*=\s*" + _NUM)
+_N_UGUALE = re.compile(r"\b[nN]\s*=\s*(" + _CIFRE + r")")
+_FRAZIONE = re.compile(r"\(\s*(" + _CIFRE + r")\s*/\s*(" + _CIFRE + r")\s*\)")
+# appaiamento: frasi con matching/PSM/pairs, esclusa la parte «before matching»
+_APPAIAMENTO = re.compile(r"match(?:ed|ing)|\bPSM\b|\bpairs\b|\bIPTW\b", re.I)
+_COPPIE = re.compile(r"(" + _CIFRE + r")\s+(?:well-)?(?:matched\s+)?pairs\b", re.I)
+_OGNI_GRUPPO = re.compile(_NUM + r"\s+(?:[A-Za-z-]+\s+){0,4}?(?:in each (?:group|cohort|arm)\b|each\b)", re.I)
 
 
 def _intero(s: str) -> int:
+    t = s.lower()
+    if t in _UNITA_LETTERE:
+        return _UNITA_LETTERE[t]
+    if t.split("-")[0] in _DECINE:
+        d, _, u = t.partition("-")
+        return _DECINE[d] + (_UNITA_LETTERE.get(u, 0) if u else 0)
     return int(re.sub(r"[,.    ]", "", s))
 
 
-def n_pazienti(rec: dict) -> int | None:
-    if "n_pazienti" in rec:
-        return rec["n_pazienti"]
-    text = f'{rec["titolo_en"]} {rec["abstract"]}'
+def _numeri_con_unita(text: str, con_posizione: bool = False) -> list:
     vals = []
     for m in _N_UNITA.finditer(text):
         pre = text[max(0, m.start() - 14):m.start()].lower()
@@ -75,12 +99,83 @@ def n_pazienti(rec: dict) -> int | None:
                 or re.search(r"\b(nearly|approximately|about|around|roughly)\s*$", pre):
             continue
         v = _intero(m.group(1))
-        if 1900 <= v <= 2035 and re.search(r"\b(in|since|from|to|and|through|until)\s*$", pre):
-            continue
-        vals.append(v)
-    vals += [_intero(m.group(1)) for m in _N_UGUALE.finditer(text)]
+        if not m.group(1)[0].isdigit():
+            # in lettere solo a inizio frase («Fourteen patients were included»): a metà frase
+            # è di solito un sottogruppo («in seven patients»)
+            if not re.search(r"(^|[.:;]\s*|\n\s*)$", text[:m.start()]):
+                continue
+            molt = re.match(r"\S+\s+(hundred|thousand)\b(?:\s+and)?(?:\s+(" + _LETTERE + r")(?![A-Za-z]))?",
+                            m.group(0), re.I)
+            if molt:
+                v *= 100 if molt.group(1).lower() == "hundred" else 1000
+                if molt.group(2):
+                    v += _intero(molt.group(2))   # «one hundred and twenty-five»
+        if 1900 <= v <= 2035 and (
+                re.search(r"\b(in|since|from|to|and|through|until)\s*$", pre)
+                or re.search(r"(?:" + _DEMONIMI + r")\s*$", m.group(0))):
+            continue   # «in 2019 patients», «2023 Japanese»
+        vals.append((v, m.start(), m.end(), m.group(0)) if con_posizione else v)
+    for m in _N_UGUALE.finditer(text):
+        v = _intero(m.group(1))
+        vals.append((v, m.start(), m.end(), m.group(0)) if con_posizione else v)
+    return vals
+
+
+_DUE_BRACCI = re.compile(r"\b[nN]\s*=\s*(" + _CIFRE + r")\s*(?:vs\.?|versus|and)\s*[nN]\s*=\s*("
+                        + _CIFRE + r")")
+
+
+def _appaiati_nella_frase(frase: str) -> int | None:
+    chiavi = [m.start() for m in _APPAIAMENTO.finditer(frase)]
+    bracci = [(min(abs(m.start() - k) for k in chiavi), _intero(m.group(1)) + _intero(m.group(2)))
+              for m in _DUE_BRACCI.finditer(frase)] if chiavi else []
+    if bracci:
+        return min(bracci)[1]   # «matched cohort (n = 104 vs. n = 104)», la coppia più vicina
+    coppie = [2 * _intero(m.group(1)) for m in _COPPIE.finditer(frase)]
+    ogni = [2 * _intero(m.group(1)) for m in _OGNI_GRUPPO.finditer(frase)]
+    if coppie or ogni:
+        return max(coppie + ogni)
+    nums = sorted((x for x in _numeri_con_unita(frase, True) if x[0] >= 10), key=lambda x: x[1])
+    if not nums or not chiavi:
+        return None
+    # il numero più vicino a «matched/matching»: in «421 patients were included, with 142
+    # patients matched after PSM» è 142, non il totale
+    i = min(range(len(nums)), key=lambda j: min(abs(nums[j][1] - k) for k in chiavi))
+    v = nums[i][0]
+    # casi e controlli: «54 female patients ... and 292 female controls» -> 346
+    if i + 1 < len(nums) and re.search(r"\bcontrols\b", nums[i + 1][3], re.I) \
+            and re.search(r"\band\b", frase[nums[i][2]:nums[i + 1][1]]):
+        v += nums[i + 1][0]
+    return v
+
+
+def n_campione(rec: dict) -> tuple[int | None, int | None]:
+    """(totale, appaiati): il totale è il massimo trovato, gli appaiati il campione analizzato
+    dopo propensity score matching quando l'abstract lo dichiara."""
+    text = f'{rec["titolo_en"]} {rec["abstract"]}'
+    vals = _numeri_con_unita(text)
+    for m in _FRAZIONE.finditer(text):
+        num, den = _intero(m.group(1)), _intero(m.group(2))
+        if den >= num and den >= 10:
+            vals.append(den)
     vals = [v for v in vals if 0 < v < 50_000_000]
-    return max(vals) if vals else None
+    app = []
+    for frase in re.split(r"(?<=[.;])\s+(?=[A-Z(])|\n+", text):
+        if _APPAIAMENTO.search(frase) and not re.search(r"\bbefore\b", frase, re.I):
+            v = _appaiati_nella_frase(frase)
+            if v and v < 50_000_000:
+                app.append(v)
+    app_max = max(app) if app else None
+    tot = max(vals + ([app_max] if app_max else [])) if (vals or app_max) else None
+    return tot, app_max
+
+
+def n_pazienti(rec: dict, cfg: dict | None = None) -> int | None:
+    if "n_pazienti" in rec:
+        return rec["n_pazienti"]
+    tot, app = n_campione(rec)
+    usa = ((cfg or {}).get("formula", {}).get("numerosita") or {}).get("usa_appaiati", True)
+    return app if (usa and app) else tot
 
 
 @lru_cache(maxsize=None)
@@ -223,7 +318,7 @@ def segnali(rec: dict, cfg: dict) -> list[str]:
         out.append("revisione_narrativa")
     # 01/12/2026: numerosità (vedi n_pazienti e formula.numerosita)
     nf = cfg["formula"].get("numerosita") or {}
-    n = n_pazienti(rec)
+    n = n_pazienti(rec, cfg)
     if nf:
         grande = n is not None and n >= nf["grande_coorte_min"]
         if grande:
@@ -284,4 +379,5 @@ def punteggio(rec: dict, kw: float, giorni_scalino: int, now: dt.datetime, cfg: 
             "c_keyword": round(c_kw, 3), "c_recency": round(c_rec, 3),
             "ore_eta": round(ore, 1) if ore is not None else None,
             "penalita_abstract": breve, "penalita_tipo": pen_tipo,
-            "n_pazienti": n_pazienti(rec)}
+            "n_pazienti": n_pazienti(rec, cfg),
+            "n_totale": rec.get("n_totale", n_campione(rec)[0])}

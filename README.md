@@ -202,3 +202,31 @@ May-Thurner; modello murino sul colangiocarcinoma 51,3 → 38,5; fluorescenza NI
 
 Limiti noti: per le coorti con matching il massimo è il campione prima del matching; per i lavori
 senza unità riconoscibile `n_pazienti` è null e non scatta nulla.
+
+## Numerosità: appaiamento e forme mancanti (01/12/2026, sera)
+
+Due limiti della versione del mattino: con il propensity score matching la numerosità era il campione
+di partenza, non quello analizzato; 123 abstract su 562 dello storico restavano senza numerosità.
+
+- **Campione appaiato.** Nelle frasi con matched/matching/PSM/pairs/IPTW (escluse quelle «before»)
+  `rules.n_campione` legge: «372 pairs» → 744; «143 in each group», «51 patients each» → ×2;
+  «matched cohort (n = 104 vs. n = 104)» → somma dei due bracci; altrimenti il numero con unità più
+  vicino alla parola chiave («421 patients were included, with 142 patients matched» → 142), più
+  i controlli se nominati insieme ai casi. Con `formula.numerosita.usa_appaiati` le regole usano il
+  campione analizzato; il candidato porta entrambi: `n_pazienti` (usato dalle regole) e `n_totale`.
+- **Forme aggiunte.** Numeri in lettere a inizio frase, centinaia comprese («One hundred and
+  twenty-five patients»); a metà frase sono quasi sempre sottogruppi («in seven patients») e non
+  contano. Denominatore delle frazioni fra parentesi («14.3% (47/329)»). Unità: candidates, veterans,
+  beneficiaries, enrollees, controls e alcuni demonimi («8,545 Canadians»; «2023 Japanese» è un anno).
+- **Forme escluse di proposito.** «surgeons» e «respondents»: in consensi, survey e studi di formazione
+  il numero di chirurghi non misura la forza clinica, e marcarli `piccola_serie` peggiorava l'accordo
+  con il redattore. Parole intermedie che rompono il legame numero-unità: of, groups, cohorts, arms,
+  centers, hospitals, studies, trials («two groups of patients» non è n = 2).
+
+Sullo storico: abstract senza numerosità da 123 a 103 (i rimasti sono revisioni, case report,
+preclinici, consensi, registri senza numeri); 32 campioni appaiati riconosciuti; 64 valori cambiati,
+rivisti uno per uno. La concordanza con l'ordine editoriale resta 0,461 (primo classificato coincidente
+47/88, prima 46): le soglie (2.000 / 100) restano valide e usare il campione appaiato o il totale non
+cambia la classifica, ma il numero che il redattore legge ora è quello giusto. Una versione intermedia
+che contava anche numeri in lettere a metà frase e i chirurghi scendeva a 0,452: è il motivo delle due
+esclusioni sopra.

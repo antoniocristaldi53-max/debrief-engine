@@ -515,7 +515,7 @@ def test_chiusura_di_stomia_e_reversal_di_hartmann_restano_nel_colon_retto():
     ("ResultsOf 11 223 patients, 136 were excluded.", 11223),     # spazio insecabile
     ("Fistula was detected in 115/145 patients (grade 1 [n = 55]).", 145),
     ("Five retrospective studies included 1,211 patients (493 hepatectomy, 718 nonsurgical).", 1211),
-    ("After matching, 6,827 patients remained in each cohort.", 6827),
+    ("After matching, 6,827 patients remained in each cohort.", 13654),  # 6.827 x 2
 ])
 def test_numerosita_estratta(testo, atteso):
     assert rules.n_pazienti(rec("Study", abstract=testo)) == atteso
@@ -586,3 +586,46 @@ def test_segnalazioni_maude_contano_come_unita():
             abstract="Of 617 reports, 89 involved harm; a blinded sample (n = 70) was reviewed.")
     assert rules.n_pazienti(r) == 617
     assert "piccola_serie" not in r["segnali"]
+
+
+# --- 01/12/2026 (sera): numeri in lettere, frazioni, appaiamento ---------------------------
+@pytest.mark.parametrize("testo,atteso", [
+    ("RESULTS: Fourteen patients (10 adenocarcinoma and 4 ASCC) were included.", 14),
+    ("METHODS: One hundred and twenty-five patients underwent RYGB.", 125),
+    ("Four hundred eighty-four patients underwent rTEP.", 484),
+    ("De novo hiatal hernia incidence was 14.3% (47/329).", 329),
+    ("RESULTS: 8,545 Canadians with gastric cancer were included.", 8545),
+    ("RESULTS: 38,188 Veterans underwent colectomy.", 38188),
+])
+def test_numerosita_forme_aggiuntive(testo, atteso):
+    assert rules.n_pazienti(rec("Study.", abstract=testo)) == atteso
+
+
+@pytest.mark.parametrize("testo", [
+    "Two groups of patients were compared.",                 # 'groups of' non è un campione
+    "Bleeding occurred in seven patients.",                  # in lettere a metà frase: sottogruppo
+    "Validated in 2023 Japanese cohorts.",                   # anno, non pazienti
+    "Fifteen surgeons participated in the Delphi rounds.",   # chirurghi, non pazienti
+])
+def test_numerosita_forme_escluse(testo):
+    assert rules.n_pazienti(rec("Study.", abstract=testo)) is None
+
+
+@pytest.mark.parametrize("testo,totale,appaiati", [
+    ("A total of 421 patients were included, with 142 patients matched after PSM.", 421, 142),
+    ("RESULTS: 260 patients were eligible. After propensity score matching using 7 variables, "
+     "34 patients were included in each group.", 260, 68),
+    ("Matching yielded 372 pairs (N = 744).", 744, 744),
+    # PMID 43112736 (TriNetX): 6.827 per braccio dopo il matching
+    ("Appendectomy (n = 113,654) or antibiotics (n = 7,401). After propensity score matching, "
+     "6,827 patients remained in each cohort.", 113654, 13654),
+    ("The matched cohort comprised 54 female patients with fibromyalgia and 292 female controls.",
+     346, 346),
+    ("Before matching, a leak occurred in 3.1% (7/228). After matching, the matched cohort (n = 104 vs. n = 104) "
+     "was analysed.", 228, 208),
+])
+def test_campione_appaiato(testo, totale, appaiati):
+    r = rec("Study.", abstract=testo)
+    assert rules.n_campione(r) == (totale, appaiati)
+    assert rules.n_pazienti(r, CFG) == appaiati
+    assert rules.punteggio(r, 2.0, 3, NOW, CFG)["n_totale"] == totale

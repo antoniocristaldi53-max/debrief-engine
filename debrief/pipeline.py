@@ -85,7 +85,7 @@ def prepara(recs: list[dict], cfg: dict, now_naive: dt.datetime) -> list[dict]:
             continue  # backtest: non ancora indicizzato all'ora di esecuzione
         r["scarto"] = rules.scarto(r, cfg)
         r.update(rules.classifica(r, cfg))
-        r["n_pazienti"] = rules.n_pazienti(r)
+        r["n_pazienti"] = rules.n_pazienti(r, cfg)
         r["segnali"] = rules.segnali(r, cfg)
         r["doi_plausibile"] = rules.doi_plausibile(r)
         out.append(r)
