@@ -140,3 +140,31 @@ Effetto sul pool del 30/11 (1673 record a 28 giorni): 6 record cambiano area, tu
 (pediatria, un visual abstract già scartato, la ricostruzione esofagea in eso-gastrico, la qualità di vita
 dopo laparotomia d'urgenza). Parete e proctologia passano da 0 a 3 articoli (3 riprese ciascuna),
 eso-gastrico da 2 a 3.
+
+## Revisioni narrative con abstract strutturato e consensi su metriche (01/12/2026)
+
+Nell'edizione del 01/12 due lavori avevano un segnale sbagliato:
+
+- la revisione sulla PDE4 nelle IBD (PMID 43111855, J Crohns Colitis, 49,6) non era marcata
+  `revisione_narrativa` perché l'abstract è strutturato, anche se i METHODS dicono «The available
+  evidence ... was reviewed»;
+- il textbook oncologic outcome per CRS+HIPEC (PMID 43111145, Eur J Surg Oncol, 57,3) era marcato
+  `linea_guida_da_titolo` e pesato 1,2 per «Delphi consensus» nel titolo, ma il consenso definisce una
+  metrica di qualità, non una pratica clinica.
+
+Modifiche:
+
+- `scarti.revisione_narrativa_metodi`: con PublicationType Review, senza segni di revisione
+  sistematica, l'abstract strutturato non esclude più la revisione narrativa se il testo descrive una
+  rassegna della letteratura («narrative review», «literature review», SANRA, «the available evidence
+  ... was reviewed», «we reviewed the literature»). Penalità × 0,85 come prima.
+- `scarti.consenso_metrica_titolo`: se il titolo fa scattare il riconoscimento linea guida solo per
+  parole di consenso (Delphi consensus, consensus statement/conference) e contiene una parola di
+  metrica (textbook outcome, core outcome set, quality indicator, benchmark, score, definition,
+  classification, terminology, grading), il segnale è `consenso_metrica` invece di
+  `linea_guida_da_titolo`: nessun peso 1,2, vale il tier della rivista, nessuna penalità. Con
+  guideline/recommendations/position statement nel titolo resta linea guida.
+
+Effetto sui candidati del 01/12: PDE4 49,6 → 42,2, TOO 57,3 → 42,7; entrambi restano in top-7.
+Sui due file di backtest cambia solo la revisione sulla colecistite perforata (PMID 42869210, titolo
+«a narrative review» con abstract strutturato), che ora è marcata narrativa: vero positivo.

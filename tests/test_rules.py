@@ -266,6 +266,37 @@ def test_case_control_non_e_case_report():
     assert "case_report" in rec("Jejunal perforation after pancreatoduodenectomy: a case report")["segnali"]
 
 
+def test_revisione_narrativa_con_abstract_strutturato():
+    # PMID 43111855 (J Crohns Colitis, 01/12/2026): abstract BACKGROUND/METHODS/RESULTS ma i METHODS
+    # dicono «The available evidence on PDE4 signaling and inhibition in IBD was reviewed»
+    r = rec("Targeting phosphodiesterase 4 in inflammatory bowel disease: from inflammation to "
+            "fibrosis.",
+            abstract="BACKGROUND: IBDs remain associated with unmet needs.\nMETHODS: The available "
+                     "evidence on PDE4 signaling and inhibition in IBD was reviewed.\nRESULTS: "
+                     "PDE4 influences cytokine production.\nCONCLUSIONS: encouraging.",
+            rivista="J Crohns Colitis", tipi=("Journal Article", "Review"))
+    assert "revisione_narrativa" in r["segnali"]
+    assert rules.punteggio(r, 2.0, 3, NOW, CFG)["penalita_tipo"] == 0.85
+
+
+def test_consenso_su_metrica_non_prende_il_peso_linea_guida():
+    # PMID 43111145 (Eur J Surg Oncol, 01/12/2026): Delphi che definisce un textbook oncologic
+    # outcome per CRS+HIPEC, marcato linea_guida_da_titolo e pesato 1,2
+    too = rec("A histology-specific textbook oncologic outcome for CRS+HIPEC: Development through a "
+              "national Delphi consensus and preliminary survival validation.",
+              rivista="Eur J Surg Oncol")
+    assert "consenso_metrica" in too["segnali"]
+    assert "linea_guida_da_titolo" not in too["segnali"]
+    con = rules.punteggio(too, 2.0, 3, NOW, CFG)
+    assert con["c_rivista"] < 1.0               # peso del tier, non 1,2
+    # un consenso su una pratica clinica resta linea guida
+    assert "linea_guida_da_titolo" in rec("Delphi consensus on the management of "
+                                          "pilonidal disease")["segnali"]
+    # guideline + metrica nel titolo: prevale la linea guida
+    assert "linea_guida_da_titolo" in rec("ERAS Society guidelines and definitions for "
+                                          "perioperative care")["segnali"]
+
+
 def test_studio_originale_indicizzato_come_review_non_e_narrativo():
     # PMID 43013967: coorte di 253 pazienti con abstract strutturato, PublicationType «Review»
     r = rec("Time-dependent prognostic value of preoperative CA19-9 after resection",

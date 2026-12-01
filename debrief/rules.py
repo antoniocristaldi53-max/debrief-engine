@@ -36,6 +36,9 @@ LINEA_GUIDA_TITOLO = re.compile(
     r"\b(guidelines?|consensus statement|consensus conference|delphi consensus|"
     r"position statement|recommendations)\b", re.I)
 LINEA_GUIDA_NO = re.compile(r"\b(adherence|compliance|concordance|implementation of)\b", re.I)
+# 01/12/2026: parole che nel titolo indicano una linea guida vera (raccomandazioni di pratica),
+# distinte dalle sole parole di consenso, che possono riguardare anche una metrica
+LINEA_GUIDA_PRATICA = re.compile(r"\b(guidelines?|position statement|recommendations)\b", re.I)
 
 
 @lru_cache(maxsize=None)
@@ -147,27 +150,39 @@ def classifica(rec: dict, cfg: dict) -> dict:
 
 def segnali(rec: dict, cfg: dict) -> list[str]:
     out = sorted({v for k, v in cfg["scarti"]["segnali_editoriali"].items() if k in rec["tipi"]})
-    if "linea_guida" not in out and LINEA_GUIDA_TITOLO.search(rec["titolo_en"]) \
-            and not LINEA_GUIDA_NO.search(rec["titolo_en"]):
-        out.append("linea_guida_da_titolo")
-    if re.search(r"\bvideo\b", rec["titolo_en"], re.I) and "video" not in out:
-        out.append("video")
     s = cfg["scarti"]
+    titolo = rec["titolo_en"]
+    if "linea_guida" not in out and LINEA_GUIDA_TITOLO.search(titolo) \
+            and not LINEA_GUIDA_NO.search(titolo):
+        # 01/12/2026: un consenso (Delphi, consensus statement) che definisce una metrica
+        # (textbook outcome, score, definizione, classificazione) non è una raccomandazione di
+        # pratica clinica: niente peso 1,2, segnale distinto per il riordino editoriale
+        if not LINEA_GUIDA_PRATICA.search(titolo) \
+                and re.search(s["consenso_metrica_titolo"], titolo, re.I):
+            out.append("consenso_metrica")
+        else:
+            out.append("linea_guida_da_titolo")
+    if re.search(r"\bvideo\b", titolo, re.I) and "video" not in out:
+        out.append("video")
     if "case_report" not in out and (
             re.search(r"\bcase report\b|\ba case\b(?![- ](control|series|mix))", rec["titolo_en"], re.I)
             or re.search(s["case_report_abstract"], rec["abstract"][:300], re.I)):
         out.append("case_report")
     # 18/11/2026: revisione narrativa = PublicationType Review senza segni di revisione sistematica
     # (molte meta-analisi sono indicizzate solo come Review: si guarda anche il testo)
+    # 01/12/2026: un abstract strutturato non basta a escluderla se i METHODS descrivono una
+    # rassegna della letteratura (PMID 43111855, PDE4 nelle IBD: «The available evidence ...
+    # was reviewed»)
     if "Review" in rec["tipi"] and not {"metanalisi", "revisione_sistematica"} & set(out) \
             and not re.search(s["revisione_sistematica_testo"],
                               f'{rec["titolo_en"]} {rec["abstract"]}', re.I) \
-            and not re.search(s["abstract_strutturato"], rec["abstract"]):
+            and (not re.search(s["abstract_strutturato"], rec["abstract"])
+                 or re.search(s["revisione_narrativa_metodi"], rec["abstract"], re.I)):
         out.append("revisione_narrativa")
     if rec.get("gia_uscito_il"):
         out.append("ripresa")   # 30/11/2026: riammesso dopo 21 giorni (vedi config riammissione)
     # 24/11/2026: resoconto di congresso (sintesi senza dati originali)
-    if not {"linea_guida", "linea_guida_da_titolo"} & set(out) \
+    if not {"linea_guida", "linea_guida_da_titolo", "consenso_metrica"} & set(out) \
             and re.search(s["congresso_titolo"], rec["titolo_en"], re.I) \
             and re.search(s["resoconto_titolo"], rec["titolo_en"], re.I):
         out.append("sintesi_congresso")
