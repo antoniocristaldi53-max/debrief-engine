@@ -629,3 +629,108 @@ def test_campione_appaiato(testo, totale, appaiati):
     assert rules.n_campione(r) == (totale, appaiati)
     assert rules.n_pazienti(r, CFG) == appaiati
     assert rules.punteggio(r, 2.0, 3, NOW, CFG)["n_totale"] == totale
+
+
+# --- 02/12/2026: revisioni dichiarate narrative, frazioni con percentuale, fascicoli, lotti -----
+RLT = ("Robotic liver transplantation (RLT) is moving from proof of technical feasibility toward "
+       "expansion of clinical indications. This structured narrative review uses a recent systematic "
+       "review as an evidence map and updates the literature through September 2026.")
+SP_ESO = ("We searched PubMed/MEDLINE, Scopus and the Cochrane Library through July 31, 2026. Two "
+          "reviewers independently screened studies and extracted data. Ten reports described 123 "
+          "index procedures. Registration: PROSPERO CRD420261478811.")
+
+
+def test_revisione_sistematica_che_si_dichiara_narrativa():
+    # PMID 43117632 (J Robot Surg, 49,7, rank 3): sostituito dal redattore il 02/12/2026
+    tipi = ("Journal Article", "Systematic Review", "Review")
+    r = rec("Expanding indications for robotic liver transplantation", abstract=RLT,
+            rivista="J Robot Surg", tipi=tipi)
+    assert "revisione_narrativa" in r["segnali"] and "revisione_sistematica" not in r["segnali"]
+    assert rules.punteggio(r, 2.0, 3, NOW, CFG)["penalita_tipo"] == 0.85
+    # PMID 43117637: revisione sistematica vera, invariata
+    sr = rec("Esophagectomy with the da Vinci single-port system: a systematic review",
+             abstract=SP_ESO, rivista="J Robot Surg", tipi=tipi)
+    assert "revisione_sistematica" in sr["segnali"] and "revisione_narrativa" not in sr["segnali"]
+    # con Meta-Analysis il segnale resta sistematico anche se il testo cita una «narrative review»
+    ma = rec("X", abstract="This narrative review and meta-analysis pooled 12 trials.",
+             tipi=tipi + ("Meta-Analysis",))
+    assert "revisione_narrativa" not in ma["segnali"]
+
+
+@pytest.mark.parametrize("testo,atteso", [
+    # PMID 43114353 (BMC Surg): n_pazienti era vuoto
+    ("Mismatch repair-deficient (dMMR) and mismatch repair-proficient (pMMR) tumors were observed "
+     "in 29/185 (15.7%) and 156/185 (84.3%) patients, respectively.", 185),
+    ("Recurrence occurred in 12/48 (25 %) of cases.", 48),
+])
+def test_numerosita_da_frazione_con_percentuale(testo, atteso):
+    assert rules.n_pazienti(rec("Study.", abstract=testo)) == atteso
+
+
+def test_frazione_senza_percentuale_non_conta():
+    # «R0 18/20»: senza percentuale né parentesi la frazione resta fuori
+    assert rules.n_pazienti(rec("Study.", abstract="R0 was achieved in 18/20; morbidity 7/20.")) is None
+
+
+def _cand(pmid, score, rivista="Surg Obes Relat Dis", edat="2026-12-01T18:00:00", **kw):
+    return {"pmid": pmid, "score": score, "rivista_sigla": rivista, "edat": edat, "segnali": [], **kw}
+
+
+def test_limite_di_tre_lavori_per_fascicolo():
+    # 02/12/2026: 4 lavori di SOARD dallo stesso deposito ai rank 1-4 dell'eso-gastrico
+    cand = [_cand(str(i), 90 - i) for i in range(4)] + \
+           [_cand(str(10 + i), 50 - i, rivista="Surg Endosc", edat=f"2026-11-2{i}T10:00:00")
+            for i in range(5)]
+    top, resto = pipeline.applica_limite_fascicolo(cand, 7, 3)
+    assert [c["pmid"] for c in top] == ["0", "1", "2", "10", "11", "12", "13"]
+    assert resto[0]["pmid"] == "3" and "limite_fascicolo" in resto[0]["segnali"]
+    assert [c["pmid"] for c in resto] == ["3", "14"]
+
+
+def test_limite_fascicolo_non_svuota_l_area():
+    # pool insufficiente: il quarto lavoro dello stesso fascicolo rientra
+    cand = [_cand(str(i), 90 - i) for i in range(4)] + [_cand("9", 10, rivista="Surg Endosc")]
+    top, resto = pipeline.applica_limite_fascicolo(cand, 7, 3)
+    assert [c["pmid"] for c in top] == ["0", "1", "2", "3", "9"] and resto == []
+    assert "limite_fascicolo" not in top[3]["segnali"]
+
+
+def test_fascicolo_e_il_deposito_del_giorno_non_il_numero():
+    # stesso giorno, stessa rivista: stesso fascicolo; giorni diversi: fascicoli diversi
+    c = _cand("3", 1, edat="2026-12-01T08:00:00")
+    d = _cand("4", 1, edat="2026-12-01T23:00:00")
+    e = _cand("5", 1, edat="2026-11-30T23:00:00")
+    assert rules.chiave_fascicolo(c) == rules.chiave_fascicolo(d) != rules.chiave_fascicolo(e)
+    # pubblicazione continua (J Robot Surg, «volume 20, numero 1» per tutto l'anno): il numero
+    # non unisce lavori depositati in giorni diversi
+    a = _cand("1", 1, rivista="J Robot Surg", volume="20", fascicolo="1", edat="2026-12-01T08:00:00")
+    b = _cand("2", 1, rivista="J Robot Surg", volume="20", fascicolo="1", edat="2026-11-20T08:00:00")
+    assert rules.chiave_fascicolo(a) != rules.chiave_fascicolo(b)
+    # nessun limite nella configurazione: comportamento di prima
+    cand = [_cand(str(i), 90 - i) for i in range(5)]
+    assert len(pipeline.applica_limite_fascicolo(cand, 7, None)[0]) == 5
+
+
+def test_volume_e_numero_dal_record_pubmed():
+    x = XML.replace("<Title>", "<JournalIssue><Volume>33</Volume><Issue>4</Issue></JournalIssue><Title>")
+    r = fetch.parse_article(etree.fromstring(x))
+    assert (r["volume"], r["fascicolo"]) == ("33", "4")
+    r = fetch.parse_article(etree.fromstring(XML))
+    assert (r["volume"], r["fascicolo"]) == ("", "")
+
+
+def test_riviste_a_zero_distinte_fra_lotti_e_ferme(monkeypatch):
+    # Ann Coloproctol e J Anus Rectum Colon: sigla giusta, deposito a lotti bimestrali/trimestrali
+    ZERO = ("Ann Coloproctol", "J Anus Rectum Colon", "Can J Surg")
+
+    def finto(term, d_from=None, d_to=None):
+        if d_from is None:
+            return 900                      # sigla risolta: migliaia di record storici
+        if (d_to - d_from).days < 20:
+            return 0 if any(f'"{j}"' in term for j in ZERO) else 5
+        return 0 if '"Can J Surg"' in term else 11
+    monkeypatch.setattr(fetch, "count", finto)
+    v = pipeline.verifica_sigle(CFG, dt.date(2026, 11, 19), dt.date(2026, 12, 2), 0)
+    assert v["sigle_sospette"] == []
+    assert set(v["riviste_a_lotti"]) == {"Ann Coloproctol", "J Anus Rectum Colon"}
+    assert v["riviste_ferme_120_giorni"] == ["Can J Surg"]

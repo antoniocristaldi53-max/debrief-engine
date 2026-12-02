@@ -75,6 +75,10 @@ _N_UNITA = re.compile(_NUM + r"\s+(?:(?!" + _TEMPO + r"\b|(?:" + _INTERMEDIE_NO
                       + _UNITA + r")\b(?!-)", re.I)
 _N_UGUALE = re.compile(r"\b[nN]\s*=\s*(" + _CIFRE + r")")
 _FRAZIONE = re.compile(r"\(\s*(" + _CIFRE + r")\s*/\s*(" + _CIFRE + r")\s*\)")
+# 02/12/2026: frazione seguita dalla percentuale fra parentesi, «29/185 (15.7%)» (PMID 43114353,
+# n_pazienti vuoto con 185 pazienti nell'abstract)
+_FRAZIONE_PERC = re.compile(r"(?<![\d/.,])(" + _CIFRE + r")\s*/\s*(" + _CIFRE
+                            + r")\s*\(\s*\d+(?:[.,]\d+)?\s*%")
 # appaiamento: frasi con matching/PSM/pairs, esclusa la parte «before matching»
 _APPAIAMENTO = re.compile(r"match(?:ed|ing)|\bPSM\b|\bpairs\b|\bIPTW\b", re.I)
 _COPPIE = re.compile(r"(" + _CIFRE + r")\s+(?:well-)?(?:matched\s+)?pairs\b", re.I)
@@ -154,7 +158,7 @@ def n_campione(rec: dict) -> tuple[int | None, int | None]:
     dopo propensity score matching quando l'abstract lo dichiara."""
     text = f'{rec["titolo_en"]} {rec["abstract"]}'
     vals = _numeri_con_unita(text)
-    for m in _FRAZIONE.finditer(text):
+    for m in [*_FRAZIONE.finditer(text), *_FRAZIONE_PERC.finditer(text)]:
         num, den = _intero(m.group(1)), _intero(m.group(2))
         if den >= num and den >= 10:
             vals.append(den)
@@ -289,6 +293,11 @@ def segnali(rec: dict, cfg: dict) -> list[str]:
     out = sorted({v for k, v in cfg["scarti"]["segnali_editoriali"].items() if k in rec["tipi"]})
     s = cfg["scarti"]
     titolo = rec["titolo_en"]
+    # 02/12/2026: PublicationType Systematic Review ma abstract che si dichiara revisione narrativa
+    if "revisione_sistematica" in out and "metanalisi" not in out and s.get("revisione_narrativa_dichiarata") \
+            and re.search(s["revisione_narrativa_dichiarata"], rec["abstract"], re.I):
+        out.remove("revisione_sistematica")
+        out.append("revisione_narrativa")
     if "linea_guida" not in out and LINEA_GUIDA_TITOLO.search(titolo) \
             and not LINEA_GUIDA_NO.search(titolo):
         # 01/12/2026: un consenso (Delphi, consensus statement) che definisce una metrica
@@ -310,7 +319,8 @@ def segnali(rec: dict, cfg: dict) -> list[str]:
     # 01/12/2026: un abstract strutturato non basta a escluderla se i METHODS descrivono una
     # rassegna della letteratura (PMID 43111855, PDE4 nelle IBD: «The available evidence ...
     # was reviewed»)
-    if "Review" in rec["tipi"] and not {"metanalisi", "revisione_sistematica"} & set(out) \
+    if "Review" in rec["tipi"] and not {"metanalisi", "revisione_sistematica",
+                                        "revisione_narrativa"} & set(out) \
             and not re.search(s["revisione_sistematica_testo"],
                               f'{rec["titolo_en"]} {rec["abstract"]}', re.I) \
             and (not re.search(s["abstract_strutturato"], rec["abstract"])
@@ -341,6 +351,14 @@ def segnali(rec: dict, cfg: dict) -> list[str]:
             and re.search(s["resoconto_titolo"], rec["titolo_en"], re.I):
         out.append("sintesi_congresso")
     return sorted(out)
+
+
+def chiave_fascicolo(rec: dict) -> tuple:
+    """02/12/2026: fascicolo = rivista + giorno di indicizzazione, cioè lo stesso deposito
+    dell'editore. Non volume e numero: gli online-first non hanno numero e le riviste a
+    pubblicazione continua (J Robot Surg, Langenbecks Arch Surg, BMC Surg) mettono tutto l'anno
+    in «volume N, numero 1»."""
+    return (rec["rivista_sigla"], (rec.get("edat") or "")[:10])
 
 
 def doi_plausibile(rec: dict) -> bool:

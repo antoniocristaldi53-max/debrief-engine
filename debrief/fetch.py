@@ -112,6 +112,9 @@ def parse_article(art) -> dict:
         "abstract": abstract,
         "rivista_sigla": mc.findtext("MedlineJournalInfo/MedlineTA") or "",
         "rivista": _text(a.find("Journal/Title")),
+        # 02/12/2026: informativi (il limite per fascicolo usa rivista + giorno di indicizzazione)
+        "volume": (a.findtext("Journal/JournalIssue/Volume") or "").strip(),
+        "fascicolo": (a.findtext("Journal/JournalIssue/Issue") or "").strip(),
         "tipi": [_text(p) for p in a.findall("PublicationTypeList/PublicationType")],
         "edat": edat.isoformat() if edat else None,
         "autori": [

@@ -34,6 +34,12 @@ formula:
     usa_appaiati: true
   top_n: 7
   candidati_extra: 5        # oltre la top-7, per permettere riordino editoriale
+  # 02/12/2026: al più 3 lavori per area dallo stesso fascicolo (rivista + giorno di indicizzazione:
+  # lo stesso deposito dell'editore). Il 02/12 quattro dei sette lavori eso-gastrici
+  # venivano da un unico deposito di Surg Obes Relat Dis (PMID 43119826-43119830), tutti bariatrici.
+  # Gli esclusi passano fra le riserve col segnale 'limite_fascicolo'; se mancano alternative
+  # rientrano comunque, per non lasciare l'area sotto la top-7 che il pool consente.
+  massimo_per_fascicolo: 3
   minimo_area: 3
   boundary_max_len: 6       # termini <= 6 caratteri solo con confine di parola
 
@@ -303,6 +309,11 @@ scarti:
   # 01/12/2026: METHODS che descrivono una rassegna della letteratura -> revisione narrativa anche
   # con abstract strutturato (PMID 43111855, PDE4 nelle IBD, 49,6 senza penalità)
   revisione_narrativa_metodi: "narrative review|literature review|SANRA|(the )?(available|current|existing|published|relevant) (evidence|literature|data)\\b.{0,120}?\\b(was|were) (reviewed|summari[sz]ed)|\\bwe (reviewed|summari[sz]ed|discuss) the (available |current |existing |published |relevant )?(evidence|literature)"
+  # 02/12/2026: revisione che si dichiara narrativa nell'abstract ma è indicizzata come Systematic
+  # Review. PMID 43117632 (trapianto di fegato robotico, J Robot Surg, 49,7, rank 3): «This structured
+  # narrative review uses a recent systematic review as an evidence map». Il segnale
+  # revisione_sistematica diventa revisione_narrativa (× 0,85), salvo che sia anche Meta-Analysis.
+  revisione_narrativa_dichiarata: "\\b(this|the present|our|a|we (conducted|performed|undertook|present) a)\\s+(structured\\s+|critical\\s+|comprehensive\\s+)?narrative review\\b"
   # 01/12/2026: trial prospettici esenti dalla penalità piccola_serie anche senza PublicationType
   # (PMID 43112243, fase II FLOT su 54 pazienti, promosso dal redattore)
   trial_testo: "randomly (assigned|allocated)|were randomi[sz]ed|phase (I{1,3}|[123])\\b|single-arm|pilot trial"

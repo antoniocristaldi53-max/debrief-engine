@@ -230,3 +230,29 @@ rivisti uno per uno. La concordanza con l'ordine editoriale resta 0,461 (primo c
 cambia la classifica, ma il numero che il redattore legge ora è quello giusto. Una versione intermedia
 che contava anche numeri in lettere a metà frase e i chirurghi scendeva a 0,452: è il motivo delle due
 esclusioni sopra.
+
+## Revisioni dichiarate narrative, frazioni, fascicoli e riviste a lotti (02/12/2026)
+
+Quattro proposte del redattore dopo l'edizione del 02/12:
+
+- `scarti.revisione_narrativa_dichiarata`: un lavoro indicizzato come Systematic Review il cui abstract
+  si dichiara revisione narrativa («This structured narrative review uses a recent systematic review as
+  an evidence map», PMID 43117632, 49,7, rank 3 in HPB) passa da `revisione_sistematica` a
+  `revisione_narrativa` (× 0,85: 42,2, rank 5). Non vale con Meta-Analysis. La revisione sistematica
+  vera dello stesso giorno (PMID 43117637) resta invariata.
+- Numerosità: denominatore delle frazioni seguite dalla percentuale fra parentesi, «29/185 (15.7%)»
+  (PMID 43114353, prima null, ora 185). Senza percentuale la frazione resta fuori.
+- `formula.massimo_per_fascicolo: 3`: al più 3 lavori per area dallo stesso fascicolo, inteso come
+  rivista + giorno di indicizzazione (il singolo deposito dell'editore). Non volume e numero: gli
+  online-first non hanno numero e le riviste a pubblicazione continua (J Robot Surg, Langenbecks Arch
+  Surg, BMC Surg) mettono l'intero anno in «volume N, numero 1». Gli esclusi passano fra le riserve con
+  il segnale `limite_fascicolo` (elenco in `pmid_limite_fascicolo`); se il pool non basta a riempire
+  la top-7 rientrano. Il 02/12 l'eso-gastrico aveva 4 lavori su 7 da un unico deposito di Surg Obes
+  Relat Dis: il quarto (CGM dopo bypass, 53,5) va fra le riserve ed entra la serie di esofagectomie SP
+  (34,3). Volume e numero restano nel candidato come informazione.
+- `verifica_sigle`: le riviste a zero nei 14 giorni non sono sigle sbagliate se hanno lavori negli
+  ultimi 120 giorni. Verificato su E-utilities il 02/12: Ann Coloproctol, J Anus Rectum Colon, Int J
+  Surg, Ann Surg Treat Res, Ann Gastroenterol Surg e Can J Surg depositano a lotti (bimestrali o
+  trimestrali; Int J Surg 119 record in un solo blocco a settembre). Nuovi campi
+  `riviste_a_lotti` (con il conteggio a 120 giorni) e `riviste_ferme_120_giorni`. Nessuna sigla
+  cambiata: la scarsità della proctologia dipende dal ritmo di deposito, non dal recupero.

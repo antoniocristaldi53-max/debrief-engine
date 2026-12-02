@@ -73,9 +73,43 @@ def verifica_sigle(cfg: dict, d_from: dt.date, d_to: dt.date, unione: int) -> di
     per = {j: fetch.count(f'"{j}"[Journal]', d_from, d_to) for j in js}
     zero = [j for j, c in per.items() if c == 0]
     non_risolte = [j for j in zero if fetch.count(f'"{j}"[Journal]') < 100]
+    # 02/12/2026: una rivista a zero con lavori indicizzati negli ultimi 120 giorni ha la sigla
+    # giusta e deposita a lotti (Ann Coloproctol, J Anus Rectum Colon, Int J Surg): non è un errore
+    lotti = {j: fetch.count(f'"{j}"[Journal]', d_to - dt.timedelta(days=119), d_to)
+             for j in zero if j not in non_risolte}
     return {"somma_per_rivista": sum(per.values()), "unione": unione,
             "coincide": sum(per.values()) == unione, "riviste_a_zero": zero,
-            "sigle_sospette": non_risolte}
+            "sigle_sospette": non_risolte,
+            "riviste_a_lotti": {j: c for j, c in lotti.items() if c > 0},
+            "riviste_ferme_120_giorni": [j for j, c in lotti.items() if c == 0]}
+
+
+def applica_limite_fascicolo(cand: list[dict], top_n: int, massimo: int | None) -> tuple[list, list]:
+    """02/12/2026: top-N con al più 'massimo' lavori dallo stesso fascicolo. Gli esclusi vanno fra
+    le riserve col segnale 'limite_fascicolo'; se il pool non basta a riempire la top-N, rientrano
+    nell'ordine di score. Restituisce (top, resto) con il resto ordinato per score."""
+    if not massimo:
+        return cand[:top_n], cand[top_n:]
+    top, spostati, conta = [], [], {}
+    i = 0
+    while i < len(cand) and len(top) < top_n:
+        c = cand[i]
+        k = rules.chiave_fascicolo(c)
+        if conta.get(k, 0) >= massimo:
+            spostati.append(c)
+        else:
+            top.append(c)
+            conta[k] = conta.get(k, 0) + 1
+        i += 1
+    resto = cand[i:]
+    while spostati and len(top) < top_n:        # pool insufficiente: rientrano
+        top.append(spostati.pop(0))
+    scelti = {id(c) for c in top}
+    top = [c for c in cand if id(c) in scelti]   # ordine di partenza: i nuovi prima delle riprese
+    for c in spostati:
+        c["segnali"] = sorted(set(c["segnali"]) | {"limite_fascicolo"})
+    resto = sorted(spostati + resto, key=lambda c: (-c["score"], c["pmid"]))
+    return top, resto
 
 
 def prepara(recs: list[dict], cfg: dict, now_naive: dt.datetime) -> list[dict]:
@@ -157,7 +191,9 @@ def run(date: dt.date, now: dt.datetime, seen: set[str], cfg: dict,
             c = {**{k: r[k] for k in ("pmid", "doi", "titolo_en", "abstract", "rivista",
                                        "rivista_sigla", "tipi", "edat", "autori",
                                        "segnali", "doi_plausibile", "aree_secondarie")},
+                 "volume": r.get("volume", ""), "fascicolo": r.get("fascicolo", ""),
                  "termini": r["termini"], "keyword": kw, **p}
+            c["segnali"] = list(c["segnali"])
             if r.get("gia_uscito_il"):
                 c["gia_uscito_il"] = r["gia_uscito_il"]
                 cand_r.append(c)
@@ -168,11 +204,11 @@ def run(date: dt.date, now: dt.datetime, seen: set[str], cfg: dict,
         cand_r.sort(key=lambda c: (-c["score"], c["pmid"]))
         n_r = min(ra.get("massimo", 0), max(0, f["minimo_area"] - len(cand)))
         cand = cand + cand_r[:n_r]
-        top = cand[: f["top_n"]]
+        top, resto = applica_limite_fascicolo(cand, f["top_n"], f.get("massimo_per_fascicolo"))
         for i, c in enumerate(top, 1):
             c["rank"] = i
             usati.add(c["pmid"])
-        extra = cand[f["top_n"]: f["top_n"] + f["candidati_extra"]]
+        extra = resto[: f["candidati_extra"]]
         oltre14 = [c["pmid"] for c in top if c["edat"] and
                    (date - dt.date.fromisoformat(c["edat"][:10])).days >= 14]
         aree_out[key] = {
@@ -185,6 +221,7 @@ def run(date: dt.date, now: dt.datetime, seen: set[str], cfg: dict,
             "tentativi_scalini": tentativi,
             "pmid_oltre_14_giorni": oltre14,
             "pmid_ripresi": [c["pmid"] for c in top if c.get("gia_uscito_il")],
+            "pmid_limite_fascicolo": [c["pmid"] for c in resto if "limite_fascicolo" in c["segnali"]],
             "articoli": top, "riserve": extra,
         }
     scarti_tot = sum(1 for r in by_pmid.values() if r["scarto"])
