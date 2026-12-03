@@ -256,3 +256,18 @@ Quattro proposte del redattore dopo l'edizione del 02/12:
   trimestrali; Int J Surg 119 record in un solo blocco a settembre). Nuovi campi
   `riviste_a_lotti` (con il conteggio a 120 giorni) e `riviste_ferme_120_giorni`. Nessuna sigla
   cambiata: la scarsità della proctologia dipende dal ritmo di deposito, non dal recupero.
+
+## Numerosità dichiarata nel titolo (03/12/2026)
+
+Errore segnalato dall'edizione del 03/12/2026: PMID 43120197 (Surg Endosc), «a case series of ten
+patients», aveva `n_pazienti` = 1368 perché l'abstract parte dal denominatore («Of the 1368 patients
+who underwent PD, 10 (0.7%) underwent BAE-ERCP»); `piccola_serie` non scattava.
+
+- **Regola.** `rules.n_dal_titolo` legge il campione dichiarato nel titolo (numero + unità clinica,
+  stesse regole dell'abstract, ma nel titolo i numeri in lettere valgono anche a metà frase: «ten
+  patients»; con più numeri si prende il massimo). In `rules.n_pazienti` l'ordine è: campione appaiato
+  (se `usa_appaiati`), poi campione del titolo, poi massimo dell'abstract. `n_totale` non cambia.
+- **Scartata** la lettura del pattern «Of N …, M (x%)» nell'abstract: nella maggior parte dei casi M è
+  un esito («120 (24%) developed POPF») o un braccio, non il campione studiato.
+- **Impatto.** Su 91 candidati reali (backtest 13-14/10 e candidati del 03/12) cambia un solo valore,
+  43120197: 1368 → 10, ora `piccola_serie`. Test: `test_numerosita_dal_titolo_*`, `test_n_dal_titolo`.

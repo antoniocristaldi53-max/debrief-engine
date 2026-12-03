@@ -734,3 +734,37 @@ def test_riviste_a_zero_distinte_fra_lotti_e_ferme(monkeypatch):
     assert v["sigle_sospette"] == []
     assert set(v["riviste_a_lotti"]) == {"Ann Coloproctol", "J Anus Rectum Colon"}
     assert v["riviste_ferme_120_giorni"] == ["Can J Surg"]
+
+
+# --- 03/12/2026: campione dichiarato nel titolo prevale sul denominatore dell'abstract -------
+def test_numerosita_dal_titolo_serie_di_casi():
+    # PMID 43120197 (Surg Endosc): n_pazienti era 1368, il denominatore delle DCP
+    r = rec("Endoscopic salvage treatment with balloon-assisted enteroscopy for pancreatojejunostomy "
+            "dehiscence after pancreaticoduodenectomy: a case series of ten patients.",
+            abstract="METHODS: We retrospectively reviewed consecutive patients who underwent PD. "
+                     "RESULTS: Of the 1368 patients who underwent PD, 10 (0.7%) underwent BAE-ERCP "
+                     "for PJ dehiscence. Technical success was 90.0%.")
+    assert rules.n_pazienti(r) == 10
+    assert rules.n_campione(r)[0] == 1368   # n_totale resta quello di partenza
+
+
+@pytest.mark.parametrize("titolo,atteso", [
+    ("Outcomes of 245 patients undergoing robotic hepatectomy", 245),
+    ("Hepatic resection in two patients with giant hemangioma", 2),
+    ("Ten-year experience with laparoscopic pancreatoduodenectomy", None),
+    ("Long-term outcomes after sleeve gastrectomy: a 5 years follow-up", None),
+])
+def test_n_dal_titolo(titolo, atteso):
+    assert rules.n_dal_titolo({"titolo_en": titolo}) == atteso
+
+
+def test_titolo_senza_numero_lascia_il_totale():
+    r = rec("Robotic vs laparoscopic distal pancreatectomy across a national registry",
+            abstract="Of 1802 procedures, 1071 (59.4%) were LDP and 731 (40.6%) RDP.")
+    assert rules.n_pazienti(r) == 1802
+
+
+def test_appaiati_prevalgono_sul_titolo():
+    r = rec("Laparoscopic versus open colectomy in 2000 patients",
+            abstract="After propensity score matching, 300 pairs were analysed.")
+    assert rules.n_pazienti(r, CFG) == 600

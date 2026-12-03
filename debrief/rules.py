@@ -95,7 +95,8 @@ def _intero(s: str) -> int:
     return int(re.sub(r"[,.    ]", "", s))
 
 
-def _numeri_con_unita(text: str, con_posizione: bool = False) -> list:
+def _numeri_con_unita(text: str, con_posizione: bool = False,
+                      lettere_ovunque: bool = False) -> list:
     vals = []
     for m in _N_UNITA.finditer(text):
         pre = text[max(0, m.start() - 14):m.start()].lower()
@@ -106,7 +107,7 @@ def _numeri_con_unita(text: str, con_posizione: bool = False) -> list:
         if not m.group(1)[0].isdigit():
             # in lettere solo a inizio frase («Fourteen patients were included»): a metà frase
             # è di solito un sottogruppo («in seven patients»)
-            if not re.search(r"(^|[.:;]\s*|\n\s*)$", text[:m.start()]):
+            if not lettere_ovunque and not re.search(r"(^|[.:;]\s*|\n\s*)$", text[:m.start()]):
                 continue
             molt = re.match(r"\S+\s+(hundred|thousand)\b(?:\s+and)?(?:\s+(" + _LETTERE + r")(?![A-Za-z]))?",
                             m.group(0), re.I)
@@ -174,12 +175,25 @@ def n_campione(rec: dict) -> tuple[int | None, int | None]:
     return tot, app_max
 
 
+def n_dal_titolo(rec: dict) -> int | None:
+    """Campione dichiarato nel titolo («a case series of ten patients»): è quello analizzato.
+    03/12/2026, PMID 43120197: l'abstract dava «Of the 1368 patients who underwent PD, 10 (0.7%)
+    underwent BAE-ERCP» e n_pazienti prendeva il denominatore 1368 invece dei 10 casi studiati.
+    Nel titolo i numeri in lettere valgono ovunque; se ce ne sono più d'uno si prende il massimo."""
+    vals = [v for v in _numeri_con_unita(rec.get("titolo_en") or "", lettere_ovunque=True)
+            if 0 < v < 50_000_000]
+    return max(vals) if vals else None
+
+
 def n_pazienti(rec: dict, cfg: dict | None = None) -> int | None:
     if "n_pazienti" in rec:
         return rec["n_pazienti"]
     tot, app = n_campione(rec)
     usa = ((cfg or {}).get("formula", {}).get("numerosita") or {}).get("usa_appaiati", True)
-    return app if (usa and app) else tot
+    if usa and app:
+        return app
+    tit = n_dal_titolo(rec)
+    return tit if tit else tot
 
 
 @lru_cache(maxsize=None)
