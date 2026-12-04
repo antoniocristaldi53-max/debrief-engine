@@ -73,6 +73,15 @@ _INTERMEDIE_NO = (r"of|groups?|cohorts?|arms?|types?|categories|centers?|centres
 _N_UNITA = re.compile(_NUM + r"\s+(?:(?!" + _TEMPO + r"\b|(?:" + _INTERMEDIE_NO
                       + r")\b)[A-Za-z][A-Za-z-]*\s+){0,3}?(?:"
                       + _UNITA + r")\b(?!-)", re.I)
+# 04/12/2026, PMID 43126982: «between March 2020 and January 2023 at Zhejiang Provincial People's
+# Hospital» dava n_pazienti = 2023 (anno preceduto dal mese, «People» letto come unità)
+_MESE = (r"\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|"
+         r"sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)")
+# 04/12/2026, PMID 43132088 (EFFICACI): «165 patients were assessed for eligibility and 151 were
+# enrolled» dava 165; i valutati per l'eleggibilità non sono il campione
+_SCREENING = re.compile(r"\s*(?:\([^)]{0,30}\)\s*)?(?:were\s+|was\s+|had\s+been\s+)?"
+                        r"(?:assessed|screened|evaluated|considered|reviewed)\s+for\s+"
+                        r"(?:eligibility|inclusion|enrol?ment)\b|\s*(?:were\s+)?screened\b", re.I)
 _N_UGUALE = re.compile(r"\b[nN]\s*=\s*(" + _CIFRE + r")")
 _FRAZIONE = re.compile(r"\(\s*(" + _CIFRE + r")\s*/\s*(" + _CIFRE + r")\s*\)")
 # 02/12/2026: frazione seguita dalla percentuale fra parentesi, «29/185 (15.7%)» (PMID 43114353,
@@ -117,8 +126,11 @@ def _numeri_con_unita(text: str, con_posizione: bool = False,
                     v += _intero(molt.group(2))   # «one hundred and twenty-five»
         if 1900 <= v <= 2035 and (
                 re.search(r"\b(in|since|from|to|and|through|until)\s*$", pre)
+                or re.search(_MESE + r"\.?\s*$", pre)
                 or re.search(r"(?:" + _DEMONIMI + r")\s*$", m.group(0))):
-            continue   # «in 2019 patients», «2023 Japanese»
+            continue   # «in 2019 patients», «2023 Japanese», «January 2023 at ... People»
+        if _SCREENING.match(text, m.end()):
+            continue   # «165 patients were assessed for eligibility»: valutati, non arruolati
         vals.append((v, m.start(), m.end(), m.group(0)) if con_posizione else v)
     for m in _N_UGUALE.finditer(text):
         v = _intero(m.group(1))

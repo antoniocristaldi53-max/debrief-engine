@@ -768,3 +768,35 @@ def test_appaiati_prevalgono_sul_titolo():
     r = rec("Laparoscopic versus open colectomy in 2000 patients",
             abstract="After propensity score matching, 300 pairs were analysed.")
     assert rules.n_pazienti(r, CFG) == 600
+
+
+def test_anno_preceduto_dal_mese_non_e_un_campione():
+    # PMID 43126982 (Langenbeck's): n_pazienti era 2023, l'anno di «January 2023 ... People's Hospital»
+    r = rec("Home enteral nutrition and adjuvant chemotherapy after minimally invasive "
+            "pancreaticoduodenectomy",
+            abstract="METHODS: Patients who underwent laparoscopic or robotic PD with PDAC between "
+                     "March 2020 and January 2023 at Zhejiang Provincial People's Hospital were "
+                     "enrolled. RESULTS: A total of 95 patients met the inclusion criteria and 42 "
+                     "patients received the HEN.")
+    assert rules.n_pazienti(r) == 95
+    assert rules.n_campione(r)[0] == 95
+
+
+@pytest.mark.parametrize("frase", [
+    "165 patients were assessed for eligibility and 151 were enrolled",
+    "165 patients were screened for eligibility; 151 were enrolled",
+    "Of 165 patients screened, 151 were enrolled",
+])
+def test_valutati_per_eleggibilita_non_sono_il_campione(frase):
+    # PMID 43132088 (EFFICACI): n_pazienti era 165, i valutati; i randomizzati sono 151
+    r = rec("Infliximab versus vedolizumab after failure of a first anti-TNF agent (EFFICACI): "
+            "a randomised controlled trial",
+            abstract=f"FINDINGS: {frase} and randomly assigned to infliximab (n=73) or vedolizumab "
+                     "(n=78). 60 (40%) of 151 patients were female.")
+    assert rules.n_pazienti(r) == 151
+
+
+def test_anno_dopo_in_resta_escluso_e_numero_normale_resta():
+    r = rec("Outcomes after hepatectomy",
+            abstract="In 2019 patients were enrolled. A total of 412 patients were analysed.")
+    assert rules.n_pazienti(r) == 412
