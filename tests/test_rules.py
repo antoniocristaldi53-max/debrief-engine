@@ -565,7 +565,7 @@ def test_preclinico_penalizzato():
                      "In murine models, chronic stress accelerated tumor growth.",
             rivista="J Hepatol")
     assert "preclinico" in r["segnali"]
-    assert rules.punteggio(r, 2.0, 3, NOW, CFG)["penalita_tipo"] == 0.75
+    assert rules.punteggio(r, 2.0, 3, NOW, CFG)["penalita_tipo"] == 0.50   # 06/12/2026
     # uno studio clinico che cita un modello animale una sola volta non è preclinico
     clin = rec("Outcomes after hepatectomy",
                abstract="METHODS: 210 patients. Previous mouse data suggested benefit.")
@@ -800,3 +800,56 @@ def test_anno_dopo_in_resta_escluso_e_numero_normale_resta():
     r = rec("Outcomes after hepatectomy",
             abstract="In 2019 patients were enrolled. A total of 412 patients were analysed.")
     assert rules.n_pazienti(r) == 412
+
+
+# --- 06/12/2026: correzioni dall'edizione del 06/12 ----------------------------------------
+def test_guideline_concordant_non_e_linea_guida():
+    # PMID 43142641 (Ann Surg): studio di coorte SEER, non una linea guida
+    r = rec("Association Between Statewide Medicaid Expansion, Receipt of Guideline-concordant "
+            "Therapy, and Mortality in Esophageal Cancer.")
+    assert "linea_guida_da_titolo" not in r["segnali"]
+    for tit in ("Guideline-directed medical therapy before bariatric surgery",
+                "Concordant care with NCCN guidelines in gastric cancer"):
+        assert "linea_guida_da_titolo" not in rec(tit)["segnali"], tit
+    # le linee guida vere restano riconosciute
+    assert "linea_guida_da_titolo" in rec("EAES guidelines on hiatal hernia repair")["segnali"]
+    assert "linea_guida_da_titolo" in rec("Guidelines for perioperative care in esophagectomy")["segnali"]
+
+
+def test_esofagogrammi_contano_come_unita():
+    # PMID 43142718 (JACS): n_pazienti era 2 («Two patients had negative studies»)
+    ab = ("RESULTS: Among 1,479 postoperative studies (1,132 after myotomy and 347 after hiatal "
+          "hernia repair), 1,473 (99.6%) were negative for leak. Two patients had negative studies "
+          "after peroral endoscopic myotomy but subsequently re-presented.")
+    r = rec("Routine Esophagogram after Surgery for Benign Esophageal Diseases: Is It Necessary?",
+            abstract=ab, rivista="J Am Coll Surg")
+    assert rules.n_pazienti(r) == 1479
+    assert "piccola_serie" not in r["segnali"]
+    # i «studies» di una metanalisi non diventano pazienti
+    assert rules.n_pazienti(rec("Meta-analysis", abstract="Fourteen studies with 2153 patients "
+                                "were included.")) == 2153
+
+
+def test_preclinico_scende_sotto_gli_studi_clinici():
+    # PMID 43140020 (Obes Surg): modello di ratto, 55,9 al rank 2 con 0,75
+    ab = ("METHODS: Male Wistar rats were fed a high-fat diet. RESULTS: In rats, sleeve "
+          "gastrectomy was feasible.")
+    r = rec("Obese rat model for bariatric surgery research", abstract=ab, rivista="Obes Surg")
+    assert "preclinico" in r["segnali"]
+    p = rules.punteggio(r, 4.8, 3, NOW, CFG)
+    assert p["penalita_tipo"] == 0.50
+
+
+def test_area_del_titolo_prevale_sulle_covariate():
+    # PMID 43139964 (J Robot Surg): 'gastrectomy' solo fra le covariate
+    ab = ("Robot-assisted colectomy was covered by national health insurance in Japan in 2022. "
+          "We adjusted for robotic system density, prior robotic gastrectomy and robot-assisted "
+          "radical prostatectomy volumes.")
+    r = rec("Prefecture-level uptake of robot-assisted colectomy in Japan", abstract=ab,
+            rivista="J Robot Surg")
+    cl = rules.classifica(r, CFG)
+    assert cl["area"] == "colon-retto"
+    assert "eso-gastrico" in cl["aree_secondarie"]
+    # se nessuna area ha termini nel titolo, resta il punteggio keyword
+    r2 = rec("Regional uptake of robotic surgery in Japan", abstract=ab, rivista="J Robot Surg")
+    assert rules.classifica(r2, CFG)["area"] == "eso-gastrico"

@@ -271,3 +271,15 @@ who underwent PD, 10 (0.7%) underwent BAE-ERCP»); `piccola_serie` non scattava.
   un esito («120 (24%) developed POPF») o un braccio, non il campione studiato.
 - **Impatto.** Su 91 candidati reali (backtest 13-14/10 e candidati del 03/12) cambia un solo valore,
   43120197: 1368 → 10, ora `piccola_serie`. Test: `test_numerosita_dal_titolo_*`, `test_n_dal_titolo`.
+
+## Correzioni del 06/12/2026
+
+Dall'edizione del 06/12 (riordini editoriali dichiarati in nota):
+
+- `guideline-` seguito da trattino («Guideline-concordant therapy») non è più una linea guida:
+  niente segnale `linea_guida_da_titolo` né peso 1,2 (PMID 43142641).
+- Esofagogrammi e «postoperative / contrast / imaging studies» contano come unità del campione
+  (PMID 43142718: n_pazienti passava da 2 a 1.479).
+- Penalità `preclinico` da 0,75 a 0,50 (PMID 43140020, modello di ratto al rank 2 eso-gastrico).
+- `assegnazione.prevalenza_titolo`: se l'area vincente non ha termini nel titolo e un'altra area
+  positiva sì, vince il titolo (PMID 43139964, colectomia robotica finita nell'eso-gastrico).

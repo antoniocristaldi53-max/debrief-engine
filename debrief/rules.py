@@ -32,10 +32,14 @@ DOI_PREFISSI = {
     "J Crohns Colitis": ["10.1093"], "J Surg Res": ["10.1016"],
 }
 
+# 06/12/2026, PMID 43142641 (Ann Surg, Medicaid e carcinoma esofageo): «Guideline-concordant
+# Therapy» nel titolo dava il peso 1,2 a uno studio di coorte. «guideline-» seguito da trattino è
+# un aggettivo composto (concordant, directed, based...), non una linea guida.
 LINEA_GUIDA_TITOLO = re.compile(
-    r"\b(guidelines?|consensus statement|consensus conference|delphi consensus|"
+    r"\b(guidelines?(?!-)|consensus statement|consensus conference|delphi consensus|"
     r"position statement|recommendations)\b", re.I)
-LINEA_GUIDA_NO = re.compile(r"\b(adherence|compliance|concordance|implementation of)\b", re.I)
+LINEA_GUIDA_NO = re.compile(r"\b(adherence|adherent|compliance|compliant|concordance|concordant|"
+                            r"discordant|implementation of)\b", re.I)
 # 01/12/2026: parole che nel titolo indicano una linea guida vera (raccomandazioni di pratica),
 # distinte dalle sole parole di consenso, che possono riguardare anche una metrica
 LINEA_GUIDA_PRATICA = re.compile(r"\b(guidelines?|position statement|recommendations)\b", re.I)
@@ -65,6 +69,10 @@ _UNITA = (r"patients|participants|subjects|individuals|cases|procedures|operatio
           r"pancreatoduodenectomies|pancreaticoduodenectomies|cholecystectomies|appendectomies|"
           r"admissions|encounters|episodes|hospitalizations|discharges|reports|records|"
           r"candidates|veterans|beneficiaries|enrollees|controls|"
+          # 06/12/2026, PMID 43142718 (JACS, esofagogramma di routine): l'unità era l'esame,
+          # «1,479 postoperative studies», e n_pazienti prendeva «Two patients» (i falsi negativi)
+          r"esophagrams|esophagograms|oesophagograms|(?:postoperative|contrast|imaging|"
+          r"radiographic|radiologic|fluoroscopic) studies|"
           r"Canadians|Americans|Europeans|Koreans|Japanese|Chinese|Danes|Swedes|Norwegians|Finns")
 _DEMONIMI = r"Canadians|Americans|Europeans|Koreans|Japanese|Chinese|Danes|Swedes|Norwegians|Finns"
 _TEMPO = r"(?:months?|years?|days?|weeks?|hours?|minutes?|mg|ml|cm|mm|kg|%)"
@@ -310,6 +318,16 @@ def classifica(rec: dict, cfg: dict) -> dict:
     else:
         positive = {k: v for k, v in punteggi.items() if v > 0}
         area = max(positive, key=positive.get) if positive else None
+        # 06/12/2026, PMID 43139964 (J Robot Surg, colectomia robotica in Giappone): 'gastrectomy'
+        # citata solo fra le covariate (1,0) batteva 'colectomy' del titolo (0,9). Se l'area
+        # vincente non ha termini nel titolo e un'altra area positiva sì, vince il titolo.
+        if area and (cfg.get("assegnazione") or {}).get("prevalenza_titolo"):
+            tit = rec["titolo_en"]
+            nel_titolo = {k: any(term_regex(t, ml).search(tit) for t in hits[k]) for k in positive}
+            if not nel_titolo[area]:
+                cand = {k: v for k, v in positive.items() if nel_titolo[k]}
+                if cand:
+                    area = max(cand, key=cand.get)
     secondarie = [k for k, v in punteggi.items() if v > 0 and k != area]
     return {"area": area, "punteggi_aree": punteggi, "termini": hits.get(area, []),
             "aree_secondarie": secondarie}

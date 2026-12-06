@@ -22,7 +22,9 @@ formula:
     sintesi_congresso: 0.85
     # 01/12/2026: tarate sull'ordine editoriale di 88 edizioni (02/11-01/12/2026)
     piccola_serie: 0.85     # < piccola_serie_max pazienti, esclusi RCT e metanalisi
-    preclinico: 0.75        # modelli animali, in vitro, linee cellulari (come i case report)
+    # 06/12/2026: da 0,75 a 0,50. Il modello di ratto bariatrico (PMID 43140020, Obes Surg) restava
+    # al rank 2 eso-gastrico (55,9) sopra cinque lavori clinici; con 0,50 scende a circa 37
+    preclinico: 0.50        # modelli animali, in vitro, linee cellulari
   # 01/12/2026: numerosità estratta dall'abstract (rules.n_pazienti). Una grande coorte in rivista
   # tier 2-3 sale di una fascia; il redattore promuoveva in media di 1,15 posizioni gli studi
   # con almeno 1.000 pazienti in tier 3 e retrocedeva le serie sotto 100 pazienti.
@@ -332,3 +334,10 @@ scarti:
     "Randomized Controlled Trial": rct
     "Meta-Analysis": metanalisi
     "Systematic Review": revisione_sistematica
+
+# 06/12/2026: assegnazione all'area. Con prevalenza_titolo, se l'area con il punteggio keyword più
+# alto non ha termini nel titolo e un'altra area positiva sì, il lavoro va a quest'ultima
+# (PMID 43139964: colectomia robotica assegnata all'eso-gastrico per 'gastrectomy' fra le covariate).
+# La soglia di prevalenza della proctologia resta prioritaria.
+assegnazione:
+  prevalenza_titolo: true
