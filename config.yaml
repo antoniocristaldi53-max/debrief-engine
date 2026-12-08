@@ -301,6 +301,15 @@ scarti:
     - "obituary"
   # 18/11/2026: riconoscimento dal testo, oltre che dal PublicationType (spesso assente)
   case_report_abstract: "^\\s*(we (present|report|describe) (a|an|the) (rare )?case|(a|an)\\s+\\d{1,3}[- ]?(year|yr)s?[- ]old|case (presentation|summary)\\s*:)"
+  # 08/12/2026: caso singolo descritto in una sezione dell'abstract strutturato, non in apertura.
+  # PMID 43147414 (Ann Surg Oncol, RAMPS robotica + TME simultanee, 84,4, rank 1 colon-retto):
+  # «PATIENTS AND METHODS: A 70-year-old woman with cT3N1 ...». Vale solo se l'abstract non
+  # dichiara un campione di almeno 5 pazienti (serie con un caso descritto per esteso).
+  case_report_sezione: "(^|\\n|[.:]\\s+)(a|an)\\s+\\d{1,3}[- ]?(year|yr)s?[- ]old\\s+(wo)?(man|male|female|patient|boy|girl|child|infant|neonate)\\b"
+  case_report_sezione_n_max: 4
+  # 08/12/2026: video chirurgico dichiarato nell'abstract (stesso PMID 43147414: «The accompanying
+  # surgical video illustrates key steps»), oltre che nel titolo o nel PublicationType
+  video_abstract: "\\b(accompanying|attached|supplementary|this|the|our)\\s+(surgical\\s+|operative\\s+|technical\\s+|educational\\s+)?video\\b"
   revisione_sistematica_testo: "systematic review|meta-analy|metaanaly|network meta|PRISMA|pooled analysis"
   # 24/11/2026: resoconto di congresso riconosciuto dal titolo (parola del congresso + parola
   # del resoconto). Le consensus conference restano linee guida e non sono marcate.
@@ -316,6 +325,12 @@ scarti:
   # narrative review uses a recent systematic review as an evidence map». Il segnale
   # revisione_sistematica diventa revisione_narrativa (× 0,85), salvo che sia anche Meta-Analysis.
   revisione_narrativa_dichiarata: "\\b(this|the present|our|a|we (conducted|performed|undertook|present) a)\\s+(structured\\s+|critical\\s+|comprehensive\\s+)?narrative review\\b"
+  # 08/12/2026: rassegna critica dichiarata, anche senza PublicationType Review. PMID 43147417
+  # (Ann Surg Oncol, TNT nel retto con metastasi epatiche sincrone, 60,1, rank 2): «We critically
+  # reviewed prospective single-arm studies and retrospective surgical cohorts», solo «Journal
+  # Article». Serve l'avverbio e un oggetto bibliografico: «we retrospectively reviewed the
+  # records» resta uno studio originale.
+  revisione_critica: "\\b(we|this (article|review|paper|study))\\s+critically\\s+(review(ed|s)?|apprais(ed|es)|examin(ed|es)|evaluat(ed|es)|discuss(ed|es))\\b.{0,80}?\\b(studies|literature|evidence|trials|cohorts|data|publications|series|reports)\\b"
   # 01/12/2026: trial prospettici esenti dalla penalità piccola_serie anche senza PublicationType
   # (PMID 43112243, fase II FLOT su 54 pazienti, promosso dal redattore)
   trial_testo: "randomly (assigned|allocated)|were randomi[sz]ed|phase (I{1,3}|[123])\\b|single-arm|pilot trial"

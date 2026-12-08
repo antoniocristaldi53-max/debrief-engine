@@ -853,3 +853,67 @@ def test_area_del_titolo_prevale_sulle_covariate():
     # se nessuna area ha termini nel titolo, resta il punteggio keyword
     r2 = rec("Regional uptake of robotic surgery in Japan", abstract=ab, rivista="J Robot Surg")
     assert rules.classifica(r2, CFG)["area"] == "eso-gastrico"
+
+
+# --- 08/12/2026: proposte dal debrief dell'08/12 ---------------------------------------------
+RAMPS_TME = (
+    "BACKGROUND: Radical antegrade modular pancreatosplenectomy (RAMPS) is an oncological procedure "
+    "for left-sided pancreatic tumors. Robotic low anterior resection of the rectum (LARR) with total "
+    "mesorectal excision (TME) is a well-established minimally invasive approach to treating rectal cancer.\n"
+    "PATIENTS AND METHODS: A 70-year-old woman with cT3N1 low rectal adenocarcinoma underwent neoadjuvant "
+    "chemoradiation with the intention of total neoadjuvant therapy (TNT).\n"
+    "RESULTS: A two-phase robotic workflow was performed using the daVinci Xi system. The accompanying "
+    "surgical video illustrates key steps of both procedures. Postoperative recovery was uneventful.\n"
+    "CONCLUSIONS: Simultaneous robotic anterior RAMPS and TME is feasible and oncologically safe.")
+
+
+def test_caso_singolo_in_sezione_interna_e_video_dall_abstract():
+    # PMID 43147414: 84,4 e rank 1 colon-retto senza segnali
+    r = rec("Simultaneous Robotic Anterior RAMPS and Low Anterior Rectal Resection with TME.",
+            abstract=RAMPS_TME, rivista="Ann Surg Oncol")
+    assert {"case_report", "video"} <= set(r["segnali"])
+    con, _ = score(r, "colon-retto")
+    r["segnali"] = []
+    senza, _ = score(r, "colon-retto")
+    assert con == pytest.approx(senza * 0.75, abs=0.1)
+
+
+def test_coorte_con_un_caso_descritto_non_e_case_report():
+    ab = ("METHODS: We retrospectively analysed 152 patients who underwent hepatectomy.\n"
+          "RESULTS: Mortality was 1.3%. A 64-year-old man died of liver failure on day 12.")
+    assert "case_report" not in rec("Outcomes after major hepatectomy", abstract=ab)["segnali"]
+
+
+def test_video_solo_se_dichiarato_come_contenuto():
+    ab = "METHODS: 120 patients were recorded on video-assisted thoracoscopic surgery. RESULTS: ok."
+    assert "video" not in rec("Thoracoscopic esophagectomy outcomes", abstract=ab)["segnali"]
+
+
+def test_rassegna_critica_senza_tipo_review():
+    # PMID 43147417: TNT nel retto con metastasi epatiche, solo «Journal Article», 60,1 rank 2
+    ab = ("BACKGROUND: The role of total neoadjuvant therapy (TNT) in rectal cancer with synchronous "
+          "liver metastases remains uncertain.\nMETHODS: We critically reviewed prospective single-arm "
+          "studies and retrospective surgical cohorts, distinguishing conventional TNT from induction "
+          "systemic therapy.\nRESULTS: A TNT-like approach can deliver systemic therapy early.\n"
+          "CONCLUSIONS: TNT-like treatment is a reasonable option for selected patients.")
+    r = rec("Total Neoadjuvant Therapy for Rectal Cancer with Synchronous Liver Metastases",
+            abstract=ab, rivista="Ann Surg Oncol")
+    assert "revisione_narrativa" in r["segnali"]
+
+
+@pytest.mark.parametrize("frase", [
+    "METHODS: We retrospectively reviewed the medical records of 240 patients. RESULTS: ok.",
+    "METHODS: Two surgeons critically reviewed the operative videos of 88 patients. RESULTS: ok.",
+])
+def test_revisione_di_cartelle_resta_studio_originale(frase):
+    assert "revisione_narrativa" not in rec("Outcomes of hernia repair", abstract=frase)["segnali"]
+
+
+def test_neonati_sono_unita_del_campione():
+    # PMID 43147517: n_pazienti 5 da «T1 (n = 5)» invece dei 9 neonati
+    ab = ("METHODS: We retrospectively included all infants diagnosed with H-TEF.\n"
+          "RESULTS: Nine neonates (6 males, 3 females) underwent thoracoscopic repair. Fistula levels "
+          "were T2 (n = 3), T1 (n = 5), and C7 (n = 1).")
+    r = rec("Thoracoscopic management of congenital H-type tracheoesophageal fistula: a case series",
+            abstract=ab)
+    assert rules.n_pazienti(r, CFG) == 9

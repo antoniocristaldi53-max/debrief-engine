@@ -69,6 +69,9 @@ _UNITA = (r"patients|participants|subjects|individuals|cases|procedures|operatio
           r"pancreatoduodenectomies|pancreaticoduodenectomies|cholecystectomies|appendectomies|"
           r"admissions|encounters|episodes|hospitalizations|discharges|reports|records|"
           r"candidates|veterans|beneficiaries|enrollees|controls|"
+          # 08/12/2026, PMID 43147517 (Updates Surg, fistola tracheo-esofagea tipo H): «Nine
+          # neonates (6 males, 3 females)» non era un'unità e n_pazienti prendeva «T1 (n = 5)»
+          r"neonates|newborns|infants|"
           # 06/12/2026, PMID 43142718 (JACS, esofagogramma di routine): l'unità era l'esame,
           # «1,479 postoperative studies», e n_pazienti prendeva «Two patients» (i falsi negativi)
           r"esophagrams|esophagograms|oesophagograms|(?:postoperative|contrast|imaging|"
@@ -352,12 +355,27 @@ def segnali(rec: dict, cfg: dict) -> list[str]:
             out.append("consenso_metrica")
         else:
             out.append("linea_guida_da_titolo")
-    if re.search(r"\bvideo\b", titolo, re.I) and "video" not in out:
+    if "video" not in out and (re.search(r"\bvideo\b", titolo, re.I) or (
+            s.get("video_abstract") and re.search(s["video_abstract"], rec["abstract"], re.I))):
         out.append("video")
     if "case_report" not in out and (
             re.search(r"\bcase report\b|\ba case\b(?![- ](control|series|mix))", rec["titolo_en"], re.I)
             or re.search(s["case_report_abstract"], rec["abstract"][:300], re.I)):
         out.append("case_report")
+    # 08/12/2026: caso singolo in una sezione interna dell'abstract («PATIENTS AND METHODS: A
+    # 70-year-old woman»), purché l'abstract non dichiari un campione vero
+    if "case_report" not in out and s.get("case_report_sezione") \
+            and re.search(s["case_report_sezione"], rec["abstract"], re.I):
+        n_tot = n_campione(rec)[0]
+        if n_tot is None or n_tot <= s.get("case_report_sezione_n_max", 4):
+            out.append("case_report")
+    # 08/12/2026: rassegna critica dichiarata anche senza PublicationType Review
+    if not {"metanalisi", "revisione_sistematica", "revisione_narrativa", "rct"} & set(out) \
+            and s.get("revisione_critica") \
+            and re.search(s["revisione_critica"], rec["abstract"], re.I) \
+            and not re.search(s["revisione_sistematica_testo"],
+                              f'{rec["titolo_en"]} {rec["abstract"]}', re.I):
+        out.append("revisione_narrativa")
     # 18/11/2026: revisione narrativa = PublicationType Review senza segni di revisione sistematica
     # (molte meta-analisi sono indicizzate solo come Review: si guarda anche il testo)
     # 01/12/2026: un abstract strutturato non basta a escluderla se i METHODS descrivono una
