@@ -25,6 +25,12 @@ formula:
     # 06/12/2026: da 0,75 a 0,50. Il modello di ratto bariatrico (PMID 43140020, Obes Surg) restava
     # al rank 2 eso-gastrico (55,9) sopra cinque lavori clinici; con 0,50 scende a circa 37
     preclinico: 0.50        # modelli animali, in vitro, linee cellulari
+  # 09/12/2026: un caso singolo presentato come video chirurgico. Il video-caso RAMPS + TME
+  # (PMID 43147414, Ann Surg Oncol, tier 1) con la sola penalità case_report (0,75) restava al
+  # rank 1 del colon-retto (59,5) sopra tre studi clinici (40,3-40,7); il redattore lo ha messo
+  # al 6. Con 0,50 scende a circa 39,7, sotto gli studi clinici della stessa finestra.
+  penalita_combinate:
+    "case_report+video": 0.50
   # 01/12/2026: numerosità estratta dall'abstract (rules.n_pazienti). Una grande coorte in rivista
   # tier 2-3 sale di una fascia; il redattore promuoveva in media di 1,15 posizioni gli studi
   # con almeno 1.000 pazienti in tier 3 e retrocedeva le serie sotto 100 pazienti.

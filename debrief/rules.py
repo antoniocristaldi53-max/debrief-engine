@@ -81,9 +81,28 @@ _DEMONIMI = r"Canadians|Americans|Europeans|Koreans|Japanese|Chinese|Danes|Swede
 _TEMPO = r"(?:months?|years?|days?|weeks?|hours?|minutes?|mg|ml|cm|mm|kg|%)"
 _INTERMEDIE_NO = (r"of|groups?|cohorts?|arms?|types?|categories|centers?|centres?|hospitals?|"
                   r"institutions?|studies|trials?|countries|times|subgroups?")
-_N_UNITA = re.compile(_NUM + r"\s+(?:(?!" + _TEMPO + r"\b|(?:" + _INTERMEDIE_NO
-                      + r")\b)[A-Za-z][A-Za-z-]*\s+){0,3}?(?:"
+# 09/12/2026, PMID 43149802 (Surg Endosc, workflow Harmonic): «255 consecutive single-surgeon
+# robotic distal gastrectomies» ha quattro parole fra numero e unità e n_pazienti prendeva il
+# sottogruppo «Fusion (n = 143)». «consecutive» subito dopo il numero non conta fra le tre.
+_CONSECUTIVI = r"(?:consecutive\s+)?"
+_INTERMEDIE = (r"(?:(?!" + _TEMPO + r"\b|(?:" + _INTERMEDIE_NO
+               + r")\b)[A-Za-z][A-Za-z-]*\s+){0,3}?")
+_N_UNITA = re.compile(_NUM + r"\s+" + _CONSECUTIVI + _INTERMEDIE + r"(?:"
                       + _UNITA + r")\b(?!-)", re.I)
+# 09/12/2026, PMID 43153078 (Hernia, VHA): «ventral hernia repair (VHR) ... Among 215,647 VHR»
+# lasciava n_pazienti vuoto. Una sigla definita dall'abstract su un'unità clinica («repair (VHR)»,
+# «pancreatoduodenectomy (PD)») vale come unità: «215,647 VHR», «1,203 PDs».
+_UNITA_SINGOLARI = sorted({w[:-3] + "y" if w.endswith("ies") else w[:-1]
+                           for w in _UNITA.split("|") if re.fullmatch(r"[a-z]+s", w)}
+                          | {w for w in _UNITA.split("|") if re.fullmatch(r"[a-z]+s", w)},
+                          key=len, reverse=True)
+_DEF_SIGLA = re.compile(r"\b(?:" + "|".join(_UNITA_SINGOLARI) + r")\s*\(\s*([A-Z]{2,6})s?\s*\)", re.I)
+# 09/12/2026, PMID 43149866 (Obes Surg, sleeve): «screened 384 patients ...; 336 were included»
+# dava 384. Il numero preceduto da «screened» è lo screening; se nelle frasi successive c'è
+# «N were included/enrolled/analyzed», quello è il campione.
+_SCREENING_PRIMA = re.compile(r"\bscreened\s*$", re.I)
+_INCLUSI_DOPO = re.compile(r"(?<![\d.,/])(" + _CIFRE + r")\s+(?:[A-Za-z-]+\s+){0,2}?(?:were|was)\s+"
+                           r"(?:finally\s+)?(?:included|enrol?led|analy[sz]ed|eligible)\b", re.I)
 # 04/12/2026, PMID 43126982: «between March 2020 and January 2023 at Zhejiang Provincial People's
 # Hospital» dava n_pazienti = 2023 (anno preceduto dal mese, «People» letto come unità)
 _MESE = (r"\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|"
@@ -118,8 +137,20 @@ def _intero(s: str) -> int:
 def _numeri_con_unita(text: str, con_posizione: bool = False,
                       lettere_ovunque: bool = False) -> list:
     vals = []
-    for m in _N_UNITA.finditer(text):
+    sigle = sorted({s.upper() for s in _DEF_SIGLA.findall(text)}, key=len, reverse=True)
+    corrispondenze = list(_N_UNITA.finditer(text))
+    if sigle:
+        n_sigla = re.compile(r"(" + _CIFRE + r")\s+" + _CONSECUTIVI + r"(?:" + "|".join(sigle)
+                             + r")s?\b(?![-(])")
+        corrispondenze += list(n_sigla.finditer(text))
+    for m in corrispondenze:
         pre = text[max(0, m.start() - 14):m.start()].lower()
+        if _SCREENING_PRIMA.search(pre):
+            inc = _INCLUSI_DOPO.search(text, m.end(), m.end() + 250)
+            if inc:
+                v = _intero(inc.group(1))
+                vals.append((v, inc.start(), inc.end(), inc.group(0)) if con_posizione else v)
+            continue
         if re.search(r"\b(per|every)\s*$", pre) \
                 or re.search(r"\b(nearly|approximately|about|around|roughly)\s*$", pre):
             continue
@@ -141,7 +172,13 @@ def _numeri_con_unita(text: str, con_posizione: bool = False,
                 or re.search(r"(?:" + _DEMONIMI + r")\s*$", m.group(0))):
             continue   # «in 2019 patients», «2023 Japanese», «January 2023 at ... People»
         if _SCREENING.match(text, m.end()):
-            continue   # «165 patients were assessed for eligibility»: valutati, non arruolati
+            # «165 patients were assessed for eligibility»: valutati, non arruolati; il campione
+            # è l'eventuale «151 were enrolled» che segue
+            inc = _INCLUSI_DOPO.search(text, m.end(), m.end() + 250)
+            if inc:
+                v = _intero(inc.group(1))
+                vals.append((v, inc.start(), inc.end(), inc.group(0)) if con_posizione else v)
+            continue
         vals.append((v, m.start(), m.end(), m.group(0)) if con_posizione else v)
     for m in _N_UGUALE.finditer(text):
         v = _intero(m.group(1))
@@ -454,6 +491,10 @@ def punteggio(rec: dict, kw: float, giorni_scalino: int, now: dt.datetime, cfg: 
         s *= f["penalita_abstract_breve"]
     # 18/11/2026: penalità per tipo di testo (la più severa se più segnali)
     pen_tipo = min([f.get("penalita_segnali", {}).get(x, 1.0) for x in sg] or [1.0])
+    # 09/12/2026: combinazioni di segnali con penalità propria («case_report+video»)
+    for chiave, val in (f.get("penalita_combinate") or {}).items():
+        if all(p in sg for p in chiave.split("+")):
+            pen_tipo = min(pen_tipo, val)
     s *= pen_tipo
     return {"score": round(s, 1), "tier": tier, "c_rivista": round(c_riv, 3),
             "c_keyword": round(c_kw, 3), "c_recency": round(c_rec, 3),

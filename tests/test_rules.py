@@ -875,7 +875,8 @@ def test_caso_singolo_in_sezione_interna_e_video_dall_abstract():
     con, _ = score(r, "colon-retto")
     r["segnali"] = []
     senza, _ = score(r, "colon-retto")
-    assert con == pytest.approx(senza * 0.75, abs=0.1)
+    # 09/12/2026: caso singolo + video, penalità combinata 0,50 (era 0,75 del solo case_report)
+    assert con == pytest.approx(senza * 0.50, abs=0.1)
 
 
 def test_coorte_con_un_caso_descritto_non_e_case_report():
@@ -917,3 +918,53 @@ def test_neonati_sono_unita_del_campione():
     r = rec("Thoracoscopic management of congenital H-type tracheoesophageal fistula: a case series",
             abstract=ab)
     assert rules.n_pazienti(r, CFG) == 9
+
+
+# --- 09/12/2026: regole dal debrief del 09/12 ---------------------------------------------
+def test_sigla_definita_su_unita_clinica_vale_come_unita():
+    # PMID 43153078 (Hernia, VHA): n_pazienti era vuoto
+    testo = ("PURPOSE: examines the changes in volume and practice patterns of ventral hernia repair "
+             "(VHR) performed within the Veterans Health Administration. RESULTS: Among 215,647 VHR, "
+             "19.9% were minimally invasive (MIS-VHR) while 80.1% were open operations.")
+    r = rec("Two decades of ventral hernia repairs in the VHA system.", abstract=testo, rivista="Hernia")
+    assert rules.n_pazienti(r, CFG) == 215647
+    assert "grande_coorte" in r["segnali"]
+
+
+def test_sigla_non_definita_non_e_unita():
+    testo = "METHODS: We compared 1,200 VHR performed in two centres with outcomes at 30 days."
+    assert rules.n_pazienti(rec("Study.", abstract=testo)) is None
+
+
+def test_consecutivi_non_contano_fra_le_parole_intermedie():
+    # PMID 43149802 (Surg Endosc, workflow Harmonic): prendeva il sottogruppo «n = 143»
+    testo = ("METHODS: We retrospectively analyzed 255 consecutive single-surgeon robotic distal "
+             "gastrectomies with D2 lymphadenectomy (April 2018-June 2024). Three sequential "
+             "workflows were implemented: simple (n = 54), Fusion (n = 143), and Harmonic (n = 58).")
+    assert rules.n_pazienti(rec("Study.", abstract=testo)) == 255
+
+
+def test_screened_prima_del_numero_usa_gli_inclusi():
+    # PMID 43149866 (Obes Surg, sleeve): prendeva i 384 valutati invece dei 336 inclusi
+    testo = ("METHODS: This single-center retrospective cohort study screened 384 patients undergoing "
+             "SG from August 2024 to August 2025; 336 were included. RESULTS: Mean BMI was 44.3.")
+    assert rules.n_pazienti(rec("Study.", abstract=testo)) == 336
+
+
+def test_rivisti_prima_del_numero_restano_il_campione():
+    testo = "METHODS: We retrospectively reviewed 412 patients; 380 were included in the analysis."
+    assert rules.n_pazienti(rec("Study.", abstract=testo)) == 412
+
+
+def test_video_caso_penalizzato_piu_del_solo_case_report():
+    # PMID 43147414 (Ann Surg Oncol): RAMPS + TME, 59,5 al rank 1 del colon-retto
+    testo = ("BACKGROUND: RAMPS is an oncological procedure. PATIENTS AND METHODS: A 70-year-old "
+             "woman with cT3N1 low rectal adenocarcinoma underwent neoadjuvant chemoradiation. "
+             "RESULTS: The accompanying surgical video illustrates key steps of both procedures.")
+    r = rec("Simultaneous Robotic Anterior RAMPS and Low Anterior Rectal Resection with TME.",
+            abstract=testo, rivista="Ann Surg Oncol")
+    assert {"case_report", "video"} <= set(r["segnali"])
+    p = rules.punteggio(r, 2.0, 3, NOW, CFG)
+    assert p["penalita_tipo"] == 0.50
+    r["segnali"] = ["case_report"]
+    assert rules.punteggio(r, 2.0, 3, NOW, CFG)["penalita_tipo"] == 0.75
