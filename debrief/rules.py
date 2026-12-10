@@ -72,6 +72,10 @@ _UNITA = (r"patients|participants|subjects|individuals|cases|procedures|operatio
           # 08/12/2026, PMID 43147517 (Updates Surg, fistola tracheo-esofagea tipo H): «Nine
           # neonates (6 males, 3 females)» non era un'unità e n_pazienti prendeva «T1 (n = 5)»
           r"neonates|newborns|infants|"
+          # 10/12/2026, PMID 43158778 (Ann Surg Oncol, MMC in HIPEC): «retrospectively reviewed
+          # 105 charts» e PMID 43154425 (J Gastrointest Surg, ernie professionali): «5,779
+          # occupational hernia claims from 5,169 claimants» lasciavano n_pazienti vuoto
+          r"charts|claims|claimants|"
           # 06/12/2026, PMID 43142718 (JACS, esofagogramma di routine): l'unità era l'esame,
           # «1,479 postoperative studies», e n_pazienti prendeva «Two patients» (i falsi negativi)
           r"esophagrams|esophagograms|oesophagograms|(?:postoperative|contrast|imaging|"
@@ -188,6 +192,13 @@ def _numeri_con_unita(text: str, con_posizione: bool = False,
 
 _DUE_BRACCI = re.compile(r"\b[nN]\s*=\s*(" + _CIFRE + r")\s*(?:vs\.?|versus|and)\s*[nN]\s*=\s*("
                         + _CIFRE + r")")
+# 10/12/2026, PMID 43155306 (Obes Surg, GLP-1 RA prima del RYGB): «comparing patients treated with
+# preoperative GLP-1RA (MS group, n=68) versus upfront surgery (S group, n=202)» dava 202, cioè il
+# solo braccio di confronto. Due bracci «n = X» separati da versus/vs/compared with nella stessa
+# frase valgono come candidato X + Y (il totale resta il massimo dei candidati).
+_BRACCI_CONFRONTO = re.compile(
+    r"\b[nN]\s*=\s*(" + _CIFRE + r")\b[^.;]{0,80}?\b(?:vs\.?|versus|compared (?:with|to))\s"
+    r"[^.;]{0,80}?\b[nN]\s*=\s*(" + _CIFRE + r")\b")
 
 
 def _appaiati_nella_frase(frase: str) -> int | None:
@@ -219,6 +230,7 @@ def n_campione(rec: dict) -> tuple[int | None, int | None]:
     dopo propensity score matching quando l'abstract lo dichiara."""
     text = f'{rec["titolo_en"]} {rec["abstract"]}'
     vals = _numeri_con_unita(text)
+    vals += [_intero(m.group(1)) + _intero(m.group(2)) for m in _BRACCI_CONFRONTO.finditer(text)]
     for m in [*_FRAZIONE.finditer(text), *_FRAZIONE_PERC.finditer(text)]:
         num, den = _intero(m.group(1)), _intero(m.group(2))
         if den >= num and den >= 10:
@@ -377,6 +389,17 @@ def segnali(rec: dict, cfg: dict) -> list[str]:
     out = sorted({v for k, v in cfg["scarti"]["segnali_editoriali"].items() if k in rec["tipi"]})
     s = cfg["scarti"]
     titolo = rec["titolo_en"]
+    # 10/12/2026: metanalisi e revisione sistematica dichiarate nel titolo ma indicizzate solo come
+    # Review (PMID 43160374, J Gastrointest Surg, «Systematic Review and Meta-Analysis of Randomized
+    # controlled Trials», segnali vuoti). Il segnale non cambia lo score: marca per il riordino ed
+    # esenta dalla penalità piccola_serie.
+    protocollo = s.get("protocollo_titolo") and re.search(s["protocollo_titolo"], titolo, re.I)
+    if not protocollo and "metanalisi" not in out and s.get("metanalisi_titolo") \
+            and re.search(s["metanalisi_titolo"], titolo, re.I):
+        out.append("metanalisi")
+    if not protocollo and "revisione_sistematica" not in out and s.get("revisione_sistematica_titolo") \
+            and re.search(s["revisione_sistematica_titolo"], titolo, re.I):
+        out.append("revisione_sistematica")
     # 02/12/2026: PublicationType Systematic Review ma abstract che si dichiara revisione narrativa
     if "revisione_sistematica" in out and "metanalisi" not in out and s.get("revisione_narrativa_dichiarata") \
             and re.search(s["revisione_narrativa_dichiarata"], rec["abstract"], re.I):

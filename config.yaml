@@ -317,6 +317,12 @@ scarti:
   # surgical video illustrates key steps»), oltre che nel titolo o nel PublicationType
   video_abstract: "\\b(accompanying|attached|supplementary|this|the|our)\\s+(surgical\\s+|operative\\s+|technical\\s+|educational\\s+)?video\\b"
   revisione_sistematica_testo: "systematic review|meta-analy|metaanaly|network meta|PRISMA|pooled analysis"
+  # 10/12/2026: metanalisi e revisione sistematica riconosciute dal titolo anche se PubMed le indicizza
+  # solo come Review (PMID 43160374, iatoplastica nella sleeve, nessun segnale). Solo marcatura, non
+  # cambia lo score. Non vale per i protocolli («protocol for a systematic review»): nessun risultato.
+  metanalisi_titolo: "\\bmeta-?analys[ie]s\\b"
+  revisione_sistematica_titolo: "\\bsystematic (literature )?review\\b"
+  protocollo_titolo: "\\bprotocols?\\b"
   # 24/11/2026: resoconto di congresso riconosciuto dal titolo (parola del congresso + parola
   # del resoconto). Le consensus conference restano linee guida e non sono marcate.
   congresso_titolo: "\\b(congress|meeting|symposium|summit|conference|workshop)\\b"

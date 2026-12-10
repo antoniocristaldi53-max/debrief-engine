@@ -968,3 +968,48 @@ def test_video_caso_penalizzato_piu_del_solo_case_report():
     assert p["penalita_tipo"] == 0.50
     r["segnali"] = ["case_report"]
     assert rules.punteggio(r, 2.0, 3, NOW, CFG)["penalita_tipo"] == 0.75
+
+
+# --- 10/12/2026 -----------------------------------------------------------------------------
+def test_cartelle_e_denunce_sono_unita_del_campione():
+    # PMID 43158778 (Ann Surg Oncol, MMC in HIPEC) e 43154425 (J Gastrointest Surg): n vuoto
+    t1 = ("METHODS: We retrospectively reviewed 105 charts of patients treated with CRS-HIPEC "
+          "between September 2013 and September 2025 at the National Cancer Institute.")
+    assert rules.n_pazienti(rec("Study.", abstract=t1)) == 105
+    t2 = ("METHODS: This retrospective study analyzed 5,779 occupational hernia claims from 5,169 "
+          "claimants (2018-2026).")
+    assert rules.n_pazienti(rec("Study.", abstract=t2)) == 5779
+
+
+def test_due_bracci_in_confronto_si_sommano():
+    # PMID 43155306 (Obes Surg, GLP-1 RA prima del RYGB): prendeva 202, il solo braccio di confronto
+    testo = ("METHODS: All primary laparoscopic RYGB at our tertiary center between January 2017 and "
+             "April 2023 were retrospectively analyzed, comparing patients treated with preoperative "
+             "GLP-1RA followed by surgery (MS group, n=68) versus upfront surgery (S group, n=202). "
+             "RESULTS: Baseline BMI was comparable.")
+    assert rules.n_pazienti(rec("Study.", abstract=testo)) == 270
+
+
+def test_somma_dei_bracci_non_supera_il_totale_dichiarato():
+    testo = ("METHODS: We included 1,240 patients. RESULTS: Leak occurred in robotic (n = 12) versus "
+             "laparoscopic (n = 30) resections.")
+    assert rules.n_pazienti(rec("Study.", abstract=testo)) == 1240
+
+
+def test_metanalisi_dichiarata_nel_titolo_e_marcata():
+    # PMID 43160374 (J Gastrointest Surg): solo «Review» in PubMed, nessun segnale
+    r = rec("Is Hiatal Hernia Repair During Laparoscopic Sleeve Gastrectomy Superior to Sleeve "
+            "Gastrectomy Alone? A Systematic Review and Meta-Analysis of Randomized controlled Trials.",
+            tipi=("Journal Article", "Review"), rivista="J Gastrointest Surg")
+    assert {"metanalisi", "revisione_sistematica"} <= set(r["segnali"])
+    assert "revisione_narrativa" not in r["segnali"]
+    # la marcatura non cambia lo score
+    a = rules.punteggio(r, 2.0, 3, NOW, CFG)["score"]
+    r["segnali"] = []
+    assert rules.punteggio(r, 2.0, 3, NOW, CFG)["score"] == a
+
+
+def test_protocollo_di_revisione_sistematica_non_e_marcato():
+    r = rec("Robotic versus laparoscopic rectal surgery: protocol for a systematic review and "
+            "meta-analysis.")
+    assert not {"metanalisi", "revisione_sistematica"} & set(r["segnali"])
