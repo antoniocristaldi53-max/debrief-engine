@@ -21,7 +21,12 @@ formula:
     # 24/11/2026: resoconti di congresso (PSOGI 2025, 57,7, rank 2 senza dati originali)
     sintesi_congresso: 0.85
     # 01/12/2026: tarate sull'ordine editoriale di 88 edizioni (02/11-01/12/2026)
-    piccola_serie: 0.85     # < piccola_serie_max pazienti, esclusi RCT e metanalisi
+    # 11/12/2026: da 0,85 a 0,75. Il redattore ha retrocesso quattro serie piccole in un giorno:
+    # colecistectomia subtotale (31 pz, 51,6) e ICG nella DPPHR (34 pz, 50,7) sotto SEER-Medicare
+    # (49,9); macrofagi mesenterici nella pouch (25 pz, 51,1) sotto la rete a camino (46,5); bariatrica
+    # nelle IBD (50 pz, 68,4) dal rank 1 al 7. Con 0,75 le prime tre scendono a 44,7-45,5 e restano
+    # sopra la revisione CRLM (36,8); la bariatrica scende a 60,4 e resta al rank 1 (caso da redazione)
+    piccola_serie: 0.75     # < piccola_serie_max pazienti, esclusi RCT e metanalisi
     # 06/12/2026: da 0,75 a 0,50. Il modello di ratto bariatrico (PMID 43140020, Obes Surg) restava
     # al rank 2 eso-gastrico (55,9) sopra cinque lavori clinici; con 0,50 scende a circa 37
     preclinico: 0.50        # modelli animali, in vitro, linee cellulari

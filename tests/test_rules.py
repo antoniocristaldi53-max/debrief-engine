@@ -549,7 +549,8 @@ def test_piccola_serie_penalizzata_ma_non_l_rct():
     ab = "METHODS: consecutive cohort.\nRESULTS: Seven of 34 patients developed grade B fistula."
     serie = rec("Quantitative fluorescence of the pancreaticojejunostomy", abstract=ab)
     assert "piccola_serie" in serie["segnali"]
-    assert rules.punteggio(serie, 2.0, 3, NOW, CFG)["penalita_tipo"] == 0.85
+    # 11/12/2026: da 0,85 a 0,75
+    assert rules.punteggio(serie, 2.0, 3, NOW, CFG)["penalita_tipo"] == 0.75
     # PMID 43107949: RCT su 78 pazienti, nessuna penalità
     rct = rec("Ultrasonic hemorrhoidectomy: a randomized controlled trial",
               abstract="METHODS: A total of 78 patients were randomly assigned.",
@@ -616,9 +617,11 @@ def test_numerosita_forme_escluse(testo):
     ("RESULTS: 260 patients were eligible. After propensity score matching using 7 variables, "
      "34 patients were included in each group.", 260, 68),
     ("Matching yielded 372 pairs (N = 744).", 744, 744),
-    # PMID 43112736 (TriNetX): 6.827 per braccio dopo il matching
+    # PMID 43112736 (TriNetX): 6.827 per braccio dopo il matching. 11/12/2026: con «or» fra i
+    # bracci il totale è la somma 113.654 + 7.401 (prima il solo braccio maggiore); gli appaiati
+    # e quindi n_pazienti non cambiano
     ("Appendectomy (n = 113,654) or antibiotics (n = 7,401). After propensity score matching, "
-     "6,827 patients remained in each cohort.", 113654, 13654),
+     "6,827 patients remained in each cohort.", 121055, 13654),
     ("The matched cohort comprised 54 female patients with fibromyalgia and 292 female controls.",
      346, 346),
     ("Before matching, a leak occurred in 3.1% (7/228). After matching, the matched cohort (n = 104 vs. n = 104) "
@@ -1013,3 +1016,37 @@ def test_protocollo_di_revisione_sistematica_non_e_marcato():
     r = rec("Robotic versus laparoscopic rectal surgery: protocol for a systematic review and "
             "meta-analysis.")
     assert not {"metanalisi", "revisione_sistematica"} & set(r["segnali"])
+
+
+# --- 11/12/2026 ---------------------------------------------------------------------------
+def test_bracci_alternativi_con_or_e_sigla_si_sommano():
+    # PMID 43167141 (Surg Obes Relat Dis, bariatrica nelle IBD): prendeva 29, il solo Crohn
+    testo = ("METHODS: Multicenter retrospective cohort study of patients with Crohn's disease (CD; "
+             "n = 29) or ulcerative colitis (UC; n = 21) undergoing SG or RYGB (2002-2017). "
+             "RESULTS: Major revisions occurred in 1/22 CD-SG, 1/10 UC-RYGB, and 3/7 CD-RYGB patients.")
+    assert rules.n_pazienti(rec("Ten-year weight and longitudinal safety outcomes.", abstract=testo)) == 50
+
+
+def test_record_bibliografici_di_una_rassegna_non_sono_pazienti():
+    # PMID 43162945 (J Abdom Wall Surg, scoping review): 1.992 record davano grande_coorte
+    testo = ("METHODS: This scoping review followed the Arksey-O'Malley framework, JBI guidance, and "
+             "PRISMA-ScR. PubMed/MEDLINE, Embase, and Web of Science were searched. RESULTS: The "
+             "searches identified 1,992 records; after removal of 164 cross-database duplicates, 1,827 "
+             "were screened, 52 reports were assessed in full text, and 45 were included.")
+    r = rec("Quantitative functional imaging of abdominal wall biomechanics: a scoping review.",
+            abstract=testo, tipi=("Journal Article", "Review"))
+    assert rules.n_pazienti(r) is None
+    assert "grande_coorte" not in r["segnali"]
+
+
+def test_record_di_registro_restano_il_campione():
+    testo = ("METHODS: We identified 12,345 records from the ACS-NSQIP database (2018-2022). "
+             "RESULTS: Leak occurred in 3.1%.")
+    assert rules.n_pazienti(rec("Anastomotic leak after colectomy.", abstract=testo)) == 12345
+
+
+def test_metanalisi_conta_i_pazienti_non_i_record():
+    testo = ("METHODS: A systematic review was conducted following PRISMA. RESULTS: The search "
+             "yielded 2,310 records; twelve studies comprising 2045 patients were included.")
+    assert rules.n_pazienti(rec("Pancreatic exocrine function after bariatric surgery: a "
+                                "systematic review and meta-analysis.", abstract=testo)) == 2045

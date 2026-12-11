@@ -196,9 +196,22 @@ _DUE_BRACCI = re.compile(r"\b[nN]\s*=\s*(" + _CIFRE + r")\s*(?:vs\.?|versus|and)
 # preoperative GLP-1RA (MS group, n=68) versus upfront surgery (S group, n=202)» dava 202, cioè il
 # solo braccio di confronto. Due bracci «n = X» separati da versus/vs/compared with nella stessa
 # frase valgono come candidato X + Y (il totale resta il massimo dei candidati).
+# 11/12/2026, PMID 43167141 (Surg Obes Relat Dis, bariatrica nelle IBD): «Crohn's disease (CD;
+# n = 29) or ulcerative colitis (UC; n = 21)» dava 29, il solo sottogruppo Crohn, invece di 50.
+# «or» separa categorie alternative come «versus»; la sigla con punto e virgola dentro la
+# parentesi del secondo braccio («(UC; n = 21)») non interrompe la frase.
 _BRACCI_CONFRONTO = re.compile(
-    r"\b[nN]\s*=\s*(" + _CIFRE + r")\b[^.;]{0,80}?\b(?:vs\.?|versus|compared (?:with|to))\s"
-    r"[^.;]{0,80}?\b[nN]\s*=\s*(" + _CIFRE + r")\b")
+    r"\b[nN]\s*=\s*(" + _CIFRE + r")\b[^.;]{0,80}?\b(?:vs\.?|versus|compared (?:with|to)|or)\s"
+    r"[^.;]{0,80}?(?:\b[A-Za-z0-9-]{1,10};\s*)?\b[nN]\s*=\s*(" + _CIFRE + r")\b")
+# 11/12/2026, PMID 43162945 (J Abdom Wall Surg, scoping review sull'imaging della parete): «The
+# searches identified 1,992 records» dava n_pazienti = 1992 e il segnale grande_coorte. In una
+# rassegna della letteratura i record, i report, le citazioni e gli articoli sono unità
+# bibliografiche, non pazienti; nei registri («12,345 records from NSQIP») restano il campione.
+_RASSEGNA = re.compile(r"systematic review|scoping review|umbrella review|meta-analy|metaanaly|"
+                       r"PRISMA|literature search|(?:databases?|literature) (?:were|was) searched|"
+                       r"\bsearched\s+(?:the\s+)?(?:PubMed|MEDLINE|Embase|Scopus|Web of Science|Cochrane)",
+                       re.I)
+_UNITA_BIBLIOGRAFICHE = re.compile(r"\b(?:records|reports|citations|articles)$", re.I)
 
 
 def _appaiati_nella_frase(frase: str) -> int | None:
@@ -229,7 +242,9 @@ def n_campione(rec: dict) -> tuple[int | None, int | None]:
     """(totale, appaiati): il totale è il massimo trovato, gli appaiati il campione analizzato
     dopo propensity score matching quando l'abstract lo dichiara."""
     text = f'{rec["titolo_en"]} {rec["abstract"]}'
-    vals = _numeri_con_unita(text)
+    rassegna = bool(_RASSEGNA.search(text))
+    vals = [v for v, _, _, frammento in _numeri_con_unita(text, True)
+            if not (rassegna and _UNITA_BIBLIOGRAFICHE.search(frammento))]
     vals += [_intero(m.group(1)) + _intero(m.group(2)) for m in _BRACCI_CONFRONTO.finditer(text)]
     for m in [*_FRAZIONE.finditer(text), *_FRAZIONE_PERC.finditer(text)]:
         num, den = _intero(m.group(1)), _intero(m.group(2))
