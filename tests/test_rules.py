@@ -1050,3 +1050,55 @@ def test_metanalisi_conta_i_pazienti_non_i_record():
              "yielded 2,310 records; twelve studies comprising 2045 patients were included.")
     assert rules.n_pazienti(rec("Pancreatic exocrine function after bariatric surgery: a "
                                 "systematic review and meta-analysis.", abstract=testo)) == 2045
+
+
+# --- 15/12/2026: sintesi di casi (revisioni sistematiche di case report) ---------------------
+def test_revisione_di_case_report_con_pazienti_in_lettere_e_penalizzata():
+    # PMID 43183069 (Ann R Coll Surg Engl): 7 studi, 8 pazienti; 32,5 e rank 5 senza penalità
+    testo = ("INTRODUCTION: Intramural haematoma of the gastrointestinal tract is rare. METHODS: A "
+             "systematic review was conducted in accordance with PRISMA guidelines. RESULTS: Seven "
+             "studies comprising eight patients were included. The median age was 40.5 years.")
+    r = rec("Intramural caecal haematoma: a systematic review of clinical presentation, diagnosis, "
+            "management and outcomes.", abstract=testo, rivista="Ann R Coll Surg Engl")
+    assert "sintesi_casi" in r["segnali"]
+    pen = rules.punteggio(r, 2.0, 3, NOW, CFG)["penalita_tipo"]
+    assert pen == pytest.approx(CFG["formula"]["penalita_segnali"]["sintesi_casi"])
+
+
+def test_revisione_con_meno_di_100_pazienti_aggregati_e_penalizzata():
+    # PMID 43181638 (J Robot Surg, Morgagni robotica): 20 case report, 49 pazienti, 35,5 al rank 2
+    testo = ("Robotic repair has gained popularity, but the evidence is confined to isolated case "
+             "reports and small series. PubMed, CENTRAL, Web of Science and Scopus were searched. "
+             "Thirty-two studies (20 case reports, 12 case series) provided 50 patient records "
+             "(49 unique patients): 43 adults and 7 children. No conversion occurred.")
+    r = rec("Robotic management of Morgagni hernias in pediatric and adult populations: a "
+            "stratified systematic review and descriptive analysis.", abstract=testo,
+            rivista="J Robot Surg", tipi=("Journal Article", "Review"))
+    assert "sintesi_casi" in r["segnali"]
+
+
+def test_metanalisi_senza_campione_leggibile_ma_senza_casi_non_e_marcata():
+    # PMID 43181562 (single-port vs multi-port robotico): coorti comparative, nessun case report
+    testo = ("PubMed/MEDLINE, Embase, CENTRAL, Scopus, and Web of Science were searched. Comparative "
+             "adult studies were assessed with ROBINS-I and GRADE. Eleven reports representing 10 "
+             "independent cohorts were included. Six independent cohorts used propensity matching.")
+    r = rec("Single-port versus multi-port robotic colorectal surgery: a systematic review and "
+            "meta-analysis of short-term perioperative and pathological outcomes.", abstract=testo,
+            rivista="J Robot Surg", tipi=("Journal Article", "Review"))
+    assert "sintesi_casi" not in r["segnali"]
+
+
+def test_metanalisi_grande_con_sottogruppo_piccolo_non_e_marcata():
+    testo = ("METHODS: A systematic review following PRISMA. RESULTS: Twenty-eight studies including "
+             "6,009 patients were included; two studies with 40 patients reported spirometry.")
+    r = rec("Bariatric surgery and asthma: a systematic review and meta-analysis.", abstract=testo,
+            rivista="Obes Surg", tipi=("Journal Article", "Review"))
+    assert "sintesi_casi" not in r["segnali"]
+
+
+def test_metanalisi_di_rct_piccola_non_e_sintesi_di_casi():
+    testo = ("METHODS: Randomized controlled trials were identified in four databases. RESULTS: Four "
+             "trials including 86 patients were pooled.")
+    r = rec("Drain versus no drain after hernia repair: a meta-analysis of randomized controlled "
+            "trials.", abstract=testo, tipi=("Journal Article", "Meta-Analysis"))
+    assert "sintesi_casi" not in r["segnali"]

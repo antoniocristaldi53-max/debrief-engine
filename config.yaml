@@ -30,6 +30,14 @@ formula:
     # 06/12/2026: da 0,75 a 0,50. Il modello di ratto bariatrico (PMID 43140020, Obes Surg) restava
     # al rank 2 eso-gastrico (55,9) sopra cinque lavori clinici; con 0,50 scende a circa 37
     preclinico: 0.50        # modelli animali, in vitro, linee cellulari
+    # 15/12/2026: revisione sistematica o metanalisi costruita su case report e piccole serie.
+    # PMID 43183069 (Ann R Coll Surg Engl, ematoma intramurale del cieco: 7 studi, 8 pazienti,
+    # 32,5, rank 5 colon-retto) è stato sostituito dal redattore con una coorte di 356 pazienti
+    # (28,9); PMID 43181638 (J Robot Surg, ernia di Morgagni robotica: 32 studi, 20 case report,
+    # 49 pazienti, 35,5) stava al rank 2 della parete sopra una serie di 95 pazienti. Il peso pieno
+    # di revisione sistematica premiava la sintesi di casi aneddotici: stessa penalità dei case
+    # report. Con 0,75 scendono a 24,4 e 26,6. Riconoscimento in rules.segnali (sintesi_casi).
+    sintesi_casi: 0.75
   # 09/12/2026: un caso singolo presentato come video chirurgico. Il video-caso RAMPS + TME
   # (PMID 43147414, Ann Surg Oncol, tier 1) con la sola penalità case_report (0,75) restava al
   # rank 1 del colon-retto (59,5) sopra tre studi clinici (40,3-40,7); il redattore lo ha messo
@@ -351,6 +359,14 @@ scarti:
   # 01/12/2026: trial prospettici esenti dalla penalità piccola_serie anche senza PublicationType
   # (PMID 43112243, fase II FLOT su 54 pazienti, promosso dal redattore)
   trial_testo: "randomly (assigned|allocated)|were randomi[sz]ed|phase (I{1,3}|[123])\\b|single-arm|pilot trial"
+  # 15/12/2026: sintesi di casi. Una revisione sistematica o metanalisi (non di RCT) è marcata
+  # sintesi_casi se il campione aggregato (n_pazienti) è sotto piccola_serie_max; se n_pazienti
+  # non è leggibile, quando l'abstract dichiara pochi pazienti aggregati in lettere o cifre
+  # («Seven studies comprising eight patients») o case report fra gli studi inclusi
+  # («20 case reports»). Con un campione leggibile di almeno 100 pazienti il testo non conta.
+  sintesi_casi_testo: "\\b(studies|reports|articles|publications|papers)\\s+(\\([^)]{0,60}\\)\\s+)?(comprising|including|involving|describing|reporting(\\s+on)?|with|totall?ing|provided|yielded)\\s+(a total of\\s+)?(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|\\d{1,2})\\s+(unique\\s+)?(patients?|cases|individuals|subjects|participants|patient records)\\b"
+  sintesi_casi_case_report: "\\b(\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty)\\s+(were\\s+)?case reports?\\b"
+  sintesi_casi_esclusione: "randomi[sz]ed (controlled )?trials?|\\bRCTs?\\b"
   # 01/12/2026: studio preclinico (1 parola nel titolo o 2 nell'abstract, senza grande coorte)
   preclinico_testo: "\\b(mice|mouse|murine|rats?|in vitro|cell lines?|organoids?|xenografts?|zebrafish|knock-?out|knock-?down|transgenic|in vivo models?|animal models?|porcine models?|swine)\\b"
   # 01/12/2026: consenso su una metrica, non su una pratica clinica -> segnale consenso_metrica,

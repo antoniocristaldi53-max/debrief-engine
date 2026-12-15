@@ -477,6 +477,16 @@ def segnali(rec: dict, cfg: dict) -> list[str]:
                                   f'{rec["titolo_en"]} {rec["abstract"]}', re.I):
             out.append("piccola_serie")
         tit, ab = rec["titolo_en"], rec["abstract"]
+        # 15/12/2026: revisione sistematica o metanalisi di case report e piccole serie
+        # (PMID 43183069, ematoma del cieco: 7 studi, 8 pazienti; PMID 43181638, Morgagni
+        # robotica: 20 case report, 49 pazienti). Escluse le sintesi di RCT.
+        if not grande and {"revisione_sistematica", "metanalisi"} & set(out) \
+                and "rct" not in out and s.get("sintesi_casi_testo") \
+                and not re.search(s["sintesi_casi_esclusione"], f"{tit} {ab}", re.I) \
+                and ((n is not None and n < nf["piccola_serie_max"])
+                     or (n is None and (re.search(s["sintesi_casi_testo"], ab, re.I)
+                                        or re.search(s["sintesi_casi_case_report"], ab, re.I)))):
+            out.append("sintesi_casi")
         if not grande and (len(re.findall(s["preclinico_testo"], tit, re.I)) >= 1
                            or len(re.findall(s["preclinico_testo"], ab, re.I)) >= 2):
             out.append("preclinico")
