@@ -189,6 +189,13 @@ aree:
       0.5: [ERCP, gallbladder]
     ancore: [liver, hepat, pancrea, biliary, bile duct, cholangi, gallbladder, gallstone,
              choledoch, whipple, portal vein, Klatskin, ampullary, cholecyst, Mirizzi, ERCP]
+    # 16/12/2026: 'hepatobiliary' conta solo con un'ancora chirurgica. «Bitopertin for
+    # Erythropoietic Protoporphyria» (NEJM, PMID 43190641) era rank 1 dell'HPB con 1,0 punti
+    # dal solo «potential hepatobiliary disease», senza una parola di chirurgia.
+    termini_condizionati:
+      hepatobiliary:
+        richiede: &ancore_chirurgiche [surg, operat, resect, ectom, transplant, laparoscop,
+                                       robotic, anastomo, postoperative, perioperative]
   parete:
     label: "Parete addominale"
     scalini: [7, 10, 14, 21, 28]
@@ -199,6 +206,22 @@ aree:
             mesh repair]
       0.8: [mesh infection, parastomal hernia, hernioplasty]
       0.7: [diastasis recti, TEP, TAPP, eTEP, Lichtenstein, chronic groin pain, biologic mesh]
+    termini_condizionati:
+      # 16/12/2026: 'incisional hernia' conta solo con un'ancora di parete. «Natural orifice
+      # specimen extraction during robot-assisted nephrectomy» (J Robot Surg, PMID 43190853)
+      # finiva in parete con 1,0 punti da «none of the reports documented ... incisional hernia».
+      incisional hernia:
+        richiede: [laparotom, abdominal wall, fascia, mesh, midline, hernia repair, hernioplast,
+                   herniorrhaph, stoma, repair, preperitoneal, retromuscular, sublay, onlay]
+      # 16/12/2026: 'hernia repair' non conta per la parete se l'ernia è iatale o
+      # diaframmatica e manca un'ancora di parete. «Operative trends and predictors of
+      # recurrence and reoperation in paraesophageal hernia repair» (Surg Endosc, PMID
+      # 43187760) finiva in parete a pari punti con l'eso-gastrico (1,0 contro 1,0).
+      hernia repair:
+        esclude_se: [paraesophageal, para-esophageal, paraoesophageal, para-oesophageal,
+                     hiatal, hiatus, diaphragmatic hernia, Morgagni, Bochdalek]
+        salvo: [inguinal, groin, femoral, ventral, incisional, umbilical, abdominal wall,
+                spigelian, lumbar hernia, parastomal]
   colon-retto:
     label: "Colon-retto"
     scalini: [3, 7, 10, 14]
@@ -228,6 +251,13 @@ aree:
     # Capacity in LMICs: a neonatal surgery course» (World J Surg, PMID 43081898) finiva in
     # colon-retto con 0,7 punti dal solo 'stoma formation'.
     termini_deboli: [anastomotic leak, stoma]
+    # 16/12/2026: 'colorectal cancer' conta solo con un'ancora chirurgica. «Routine Primary Care
+    # Cancer Screening and Long-Term Survival After Severe Traumatic Injury» (J Am Coll Surg,
+    # PMID 43188420) era rank 1 del colon-retto con 1,0 punti dallo screening del colon-retto
+    # usato come indicatore di accesso alle cure primarie.
+    termini_condizionati:
+      colorectal cancer:
+        richiede: *ancore_chirurgiche
     # 30/11/2026: il colon usato come condotto esofageo non è un'ancora colorettale.
     # «Internal mammary vessels ... supercharged ileocolon interposition for esophageal
     # reconstruction» (Langenbecks Arch Surg, PMID 43043466) teneva 'anastomotic leak' grazie a
@@ -242,7 +272,10 @@ aree:
       1.0: [esophagectomy, gastrectomy, gastric cancer, esophageal cancer,
             gastroesophageal junction, bariatric, sleeve gastrectomy, gastric bypass,
             fundoplication, achalasia]
-      0.9: [D2 lymphadenectomy, hiatal hernia, gastroesophageal reflux, esophagogastric,
+      # 16/12/2026: l'ernia paraesofagea è eso-gastrico, non parete (PMID 43187760)
+      0.9: [paraesophageal hernia, para-esophageal hernia, paraoesophageal hernia,
+            para-oesophageal hernia,
+            D2 lymphadenectomy, hiatal hernia, gastroesophageal reflux, esophagogastric,
             # 30/11/2026: la sostituzione esofagea con colon (PMID 43043466) non aveva punti qui
             esophageal reconstruction, colon interposition, colonic interposition]
       0.8: [Roux-en-Y, Barrett, GIST, POEM, obesity surgery, metabolic surgery, variceal]

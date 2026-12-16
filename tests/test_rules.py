@@ -67,7 +67,8 @@ def test_ancore_hpb_inizio_parola():
 
 
 def test_rectal_cancer_non_contato_dentro_colorectal_cancer():
-    _, cl = score(rec("Colorectal cancer screening"), "colon-retto")
+    # 16/12/2026: titolo chirurgico, perché 'colorectal cancer' senza ancora chirurgica non conta
+    _, cl = score(rec("Colorectal cancer surgery outcomes"), "colon-retto")
     assert cl["termini"] == ["colorectal cancer"]
 
 
@@ -1102,3 +1103,73 @@ def test_metanalisi_di_rct_piccola_non_e_sintesi_di_casi():
     r = rec("Drain versus no drain after hernia repair: a meta-analysis of randomized controlled "
             "trials.", abstract=testo, tipi=("Journal Article", "Meta-Analysis"))
     assert "sintesi_casi" not in r["segnali"]
+
+
+# --- 16/12/2026: termini generici condizionati e ernia paraesofagea --------------------------
+def test_hepatobiliary_senza_chirurgia_non_aggancia_hpb():
+    # PMID 43190641 (NEJM): rank 1 dell'HPB dal solo «potential hepatobiliary disease»
+    _, cl = score(rec("Bitopertin for Erythropoietic Protoporphyria and X-Linked Protoporphyria.",
+                      abstract="Rare genetic disorders of heme biosynthesis with phototoxic reactions "
+                               "and potential hepatobiliary disease. Randomized placebo-controlled "
+                               "trial of a glycine transporter inhibitor. " * 2), "hpb")
+    assert cl["punteggi_aree"]["hpb"] == 0
+    assert cl["area"] is None
+
+
+def test_hepatobiliary_con_chirurgia_resta():
+    _, cl = score(rec("Outcomes of hepatobiliary surgery in octogenarians"), "hpb")
+    assert "hepatobiliary" in cl["termini"]
+
+
+def test_colorectal_cancer_come_screening_non_aggancia_colon_retto():
+    # PMID 43188420 (J Am Coll Surg): screening oncologico nei sopravvissuti a trauma grave
+    _, cl = score(rec("Routine Primary Care Cancer Screening and Long-Term Survival After Severe "
+                      "Traumatic Injury.",
+                      abstract="Adults discharged alive after severe injury were eligible for cervical, "
+                               "breast, or colorectal cancer screening. Up-to-date screening was "
+                               "associated with lower mortality. " * 2), "colon-retto")
+    assert cl["punteggi_aree"]["colon-retto"] == 0
+
+
+def test_colorectal_cancer_chirurgico_resta():
+    _, cl = score(rec("Preoperative phase angle and survival after curative colorectal cancer "
+                      "surgery"), "colon-retto")
+    assert cl["area"] == "colon-retto"
+    assert "colorectal cancer" in cl["termini"]
+
+
+def test_incisional_hernia_senza_ancora_di_parete_non_aggancia():
+    # PMID 43190853 (J Robot Surg): estrazione transvaginale nella nefrectomia robotica
+    _, cl = score(rec("Natural orifice specimen extraction during robot-assisted nephrectomy: a "
+                      "systematic review.",
+                      abstract="Transvaginal specimen extraction during robot-assisted nephrectomy. "
+                               "None of the reports documented open conversion, infection at the "
+                               "extraction site, incisional hernia, or death. " * 2), "parete")
+    assert cl["punteggi_aree"]["parete"] == 0
+
+
+def test_incisional_hernia_con_ancora_di_parete_resta():
+    # PMID 43127133: laparocele lombare, nessun altro termine di parete
+    _, cl = score(rec("Three arm Hugo RAS setup for preperitoneal repair of a lumbar incisional "
+                      "hernia."), "parete")
+    assert cl["area"] == "parete"
+    # profilassi del laparocele dopo laparotomia mediana
+    _, cl = score(rec("Reinforced tension-line suture versus conventional abdominal closure",
+                      abstract="Midline laparotomy closure and incidence of incisional hernia. " * 2),
+                  "parete")
+    assert cl["area"] == "parete"
+
+
+def test_ernia_paraesofagea_va_in_eso_gastrico():
+    # PMID 43187760 (Surg Endosc): finiva in parete a pari punti con l'eso-gastrico
+    _, cl = score(rec("Operative trends and predictors of recurrence and reoperation in "
+                      "paraesophageal hernia repair: a single-institutional cohort study.",
+                      abstract="Adults undergoing PEH repair; mesh use and fundoplication increased. " * 2),
+                  "eso-gastrico")
+    assert cl["area"] == "eso-gastrico"
+    assert cl["punteggi_aree"]["parete"] == 0
+
+
+def test_hernia_repair_inguinale_con_iato_citato_resta_in_parete():
+    _, cl = score(rec("Inguinal hernia repair after previous hiatal surgery"), "parete")
+    assert cl["area"] == "parete"

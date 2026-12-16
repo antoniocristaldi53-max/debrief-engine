@@ -309,6 +309,30 @@ def area_keyword(text: str, termini: dict, max_len: int) -> tuple[float, list[st
     return round(tot, 3), hit
 
 
+def togli_condizionati(key: str, area: dict, text: str, punteggi: dict, hits: dict) -> None:
+    """16/12/2026: termini generici che contano solo nel contesto giusto.
+    'richiede': il termine conta solo se nel testo c'è almeno una di queste ancore.
+    'esclude_se' + 'salvo': il termine non conta se c'è un'ancora di esclusione e nessuna
+    delle ancore 'salvo'. Il peso del termine tolto si sottrae al punteggio dell'area."""
+    cond = area.get("termini_condizionati") or {}
+    if not cond:
+        return
+    pesi = {t: float(p) for p, lista in area["termini"].items() for t in lista}
+    presente = lambda ancore: any(anchor_regex(a).search(text) for a in ancore or [])
+    tolti = []
+    for t in hits[key]:
+        regola = cond.get(t)
+        if not regola:
+            continue
+        if regola.get("richiede") and not presente(regola["richiede"]):
+            tolti.append(t)
+        elif regola.get("esclude_se") and presente(regola["esclude_se"]) and not presente(regola.get("salvo")):
+            tolti.append(t)
+    if tolti:
+        punteggi[key] = round(max(0.0, punteggi[key] - sum(pesi[t] for t in tolti)), 3)
+        hits[key] = [t for t in hits[key] if t not in tolti]
+
+
 def scarto(rec: dict, cfg: dict) -> str | None:
     """Motivo dello scarto obbligatorio, oppure None."""
     s = cfg["scarti"]
@@ -343,6 +367,7 @@ def classifica(rec: dict, cfg: dict) -> dict:
                 "aree_secondarie": []}
     for key, area in cfg["aree"].items():
         punteggi[key], hits[key] = area_keyword(text, area["termini"], ml)
+        togli_condizionati(key, area, text, punteggi, hits)
     # Confine HPB: termine colorettale senza ancora HPB -> fuori dall'HPB
     ancore = cfg["aree"]["hpb"]["ancore"]
     if punteggi["colon-retto"] > 0 and not any(
