@@ -1173,3 +1173,22 @@ def test_ernia_paraesofagea_va_in_eso_gastrico():
 def test_hernia_repair_inguinale_con_iato_citato_resta_in_parete():
     _, cl = score(rec("Inguinal hernia repair after previous hiatal surgery"), "parete")
     assert cl["area"] == "parete"
+
+
+# --- 18/12/2026: correzioni dall'edizione del 18/12 ----------------------------------------
+def test_raccomandazioni_di_follow_up_non_sono_linea_guida():
+    # PMID 43203391 (Obes Surg): coorte retrospettiva sulle raccomandazioni dello psicologo
+    r = rec("Retrospective Analysis of Preoperative Psychological Evaluation Follow-Up "
+            "Recommendations, Sociodemographic Factors and Early Metabolic and Bariatric Surgery "
+            "Outcomes.", rivista="Obes Surg")
+    assert "linea_guida_da_titolo" not in r["segnali"]
+    assert "linea_guida_da_titolo" not in rec("Adherence to dietary recommendations after "
+                                              "sleeve gastrectomy")["segnali"]
+    # le raccomandazioni di pratica restano linee guida
+    for tit in ("Recommendations for the management of anal fissure",
+                "ESCP recommendations on the use of mesh in parastomal hernia",
+                "Evidence-based recommendations for perioperative care in pancreatoduodenectomy",
+                "Management of diverticulitis: recommendations from the WSES",
+                "Consensus conference on the management of rectal cancer: summary of "
+                "recommendations"):
+        assert "linea_guida_da_titolo" in rec(tit)["segnali"], tit

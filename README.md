@@ -163,7 +163,7 @@ Modifiche:
   metrica (textbook outcome, core outcome set, quality indicator, benchmark, score, definition,
   classification, terminology, grading), il segnale è `consenso_metrica` invece di
   `linea_guida_da_titolo`: nessun peso 1,2, vale il tier della rivista, nessuna penalità. Con
-  guideline/recommendations/position statement nel titolo resta linea guida.
+  guideline/recommendations/position statement nel titolo resta linea guida (per «recommendations» vedi le correzioni del 18/12/2026).
 
 Effetto sui candidati del 01/12: PDE4 49,6 → 42,2, TOO 57,3 → 42,7; entrambi restano in top-7.
 Sui due file di backtest cambia solo la revisione sulla colecistite perforata (PMID 42869210, titolo
@@ -283,3 +283,15 @@ Dall'edizione del 06/12 (riordini editoriali dichiarati in nota):
 - Penalità `preclinico` da 0,75 a 0,50 (PMID 43140020, modello di ratto al rank 2 eso-gastrico).
 - `assegnazione.prevalenza_titolo`: se l'area vincente non ha termini nel titolo e un'altra area
   positiva sì, vince il titolo (PMID 43139964, colectomia robotica finita nell'eso-gastrico).
+
+## Correzioni del 18/12/2026
+
+Dall'edizione del 18/12 (riordino editoriale dichiarato in nota eso-gastrico):
+
+- «recommendations» da sola nel titolo non basta più per il segnale `linea_guida_da_titolo` e il peso
+  1,2: conta solo come raccomandazione di pratica, cioè seguita da for/on/from/of the/by/regarding
+  o preceduta da evidence-based, clinical, practice, expert, consensus, joint, society,
+  international, national o updated. Caso: PMID 43203391 (Obes Surg), «Psychological Evaluation
+  Follow-Up Recommendations, Sociodemographic Factors…», coorte retrospettiva pesata 1,2 (57,8).
+  Guideline, consensus statement/conference, Delphi consensus e position statement non cambiano.
+  Test: `test_raccomandazioni_di_follow_up_non_sono_linea_guida`.

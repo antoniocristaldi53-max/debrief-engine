@@ -35,14 +35,21 @@ DOI_PREFISSI = {
 # 06/12/2026, PMID 43142641 (Ann Surg, Medicaid e carcinoma esofageo): «Guideline-concordant
 # Therapy» nel titolo dava il peso 1,2 a uno studio di coorte. «guideline-» seguito da trattino è
 # un aggettivo composto (concordant, directed, based...), non una linea guida.
+# 18/12/2026, PMID 43203391 (Obes Surg): «Psychological Evaluation Follow-Up Recommendations,
+# Sociodemographic Factors...» dava il peso 1,2 a una coorte retrospettiva. «recommendations» da
+# sola indica anche i consigli dati al paziente: conta solo come raccomandazioni di pratica,
+# cioè seguita da for/on/from/of the/by/regarding o preceduta da un qualificatore di pratica.
+RACCOMANDAZIONI = (r"recommendations\s+(?:for|on|from|of\s+the|by|regarding)|"
+                   r"(?:evidence-based|clinical|practice|expert|consensus|joint|society|"
+                   r"international|national|updated)\s+recommendations")
 LINEA_GUIDA_TITOLO = re.compile(
     r"\b(guidelines?(?!-)|consensus statement|consensus conference|delphi consensus|"
-    r"position statement|recommendations)\b", re.I)
+    r"position statement|" + RACCOMANDAZIONI + r")\b", re.I)
 LINEA_GUIDA_NO = re.compile(r"\b(adherence|adherent|compliance|compliant|concordance|concordant|"
                             r"discordant|implementation of)\b", re.I)
 # 01/12/2026: parole che nel titolo indicano una linea guida vera (raccomandazioni di pratica),
 # distinte dalle sole parole di consenso, che possono riguardare anche una metrica
-LINEA_GUIDA_PRATICA = re.compile(r"\b(guidelines?|position statement|recommendations)\b", re.I)
+LINEA_GUIDA_PRATICA = re.compile(r"\b(guidelines?|position statement|" + RACCOMANDAZIONI + r")\b", re.I)
 
 
 # 01/12/2026: numerosità dello studio dall'abstract. Numero (anche con separatori delle migliaia:
