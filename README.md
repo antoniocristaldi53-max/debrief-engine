@@ -321,6 +321,8 @@ Dalle note delle edizioni del 17, 18, 20, 21 e 22/12 (proposte dichiarate in «n
 - **HPB con scalino a 21 giorni** (`scalini: [3, 7, 10, 14, 21]`) e query supplementare HPB per i
   giorni 15-28. Lo scalino scatta solo se a 14 giorni il motore trova meno di 3 selezionabili: il
   22/12 ne trovava 3 (2 poi esclusi in redazione), quindi su quell'edizione non avrebbe cambiato nulla.
+- **Colon-retto con scalino a 21 giorni** e query supplementare colon-retto, sullo stesso schema
+  (il 21/12 l'area era al tetto dei 14 giorni con 1 solo lavoro: 70 in finestra, 54 già usciti).
 - **Non applicata**: la pipeline NLP sulle colecistectomie (PMID 43211407, n = 9.339 del sistema,
   metriche su un sottoinsieme revisionato di dimensione non riportata): l'abstract non dichiara il
   sottoinsieme, non c'è un numero corretto da estrarre.

@@ -168,6 +168,17 @@ query:
           "Surg Endosc", "Langenbecks Arch Surg", "Updates Surg", "Int J Surg", "Ann Surg Treat Res",
           "Ann Gastroenterol Surg", "BMC Surg", "Am Surg", "ANZ J Surg", "Can J Surg",
           "Ann R Coll Surg Engl", "J Robot Surg", "J Laparoendosc Adv Surg Tech A", "J Surg Res"]
+    # 22/12/2026: colon-retto con scalino a 21 giorni (il 21/12 al tetto dei 14 giorni con 1 solo
+    # lavoro: 70 in finestra, 54 già usciti). Riviste coloproctologiche e generaliste.
+    colon-retto: ["Dis Colon Rectum", "Colorectal Dis", "Tech Coloproctol", "Int J Colorectal Dis",
+                  "J Crohns Colitis", "Ann Coloproctol", "J Anus Rectum Colon", "Gastroenterology",
+                  "Gut", "Lancet Gastroenterol Hepatol", "Ann Surg", "Br J Surg", "JAMA Surg",
+                  "BJS Open", "Ann Surg Oncol", "Eur J Surg Oncol", "J Surg Oncol", "Surg Oncol",
+                  "J Gastrointest Surg", "J Am Coll Surg", "Surgery", "Am J Surg", "World J Surg",
+                  "Surg Endosc", "Langenbecks Arch Surg", "Updates Surg", "Int J Surg",
+                  "Ann Surg Treat Res", "Ann Gastroenterol Surg", "BMC Surg", "Am Surg", "ANZ J Surg",
+                  "Can J Surg", "Ann R Coll Surg Engl", "J Robot Surg",
+                  "J Laparoendosc Adv Surg Tech A", "J Surg Res"]
     parete: ["Hernia", "Surg Endosc", "BJS Open", "Ann Surg", "Br J Surg", "JAMA Surg",
              "Am J Surg", "J Am Coll Surg", "World J Surg", "Langenbecks Arch Surg",
              "Updates Surg", "Int J Surg", "Surgery",
@@ -235,7 +246,8 @@ aree:
                 spigelian, lumbar hernia, parastomal]
   colon-retto:
     label: "Colon-retto"
-    scalini: [3, 7, 10, 14]
+    # 22/12/2026: scalino aggiuntivo a 21 giorni (vedi query.supplementare.colon-retto)
+    scalini: [3, 7, 10, 14, 21]
     termini:
       1.0: [colorectal cancer, rectal cancer, colon cancer, total mesorectal excision,
             complete mesocolic excision, diverticulitis]

@@ -1289,3 +1289,4 @@ def test_scalini_oltre_14_giorni_hanno_la_query_supplementare():
             assert key in CFG["query"]["supplementare"], key
             assert max(area["scalini"]) in CFG["emivita_ore"], key
     assert CFG["aree"]["hpb"]["scalini"][-1] == 21
+    assert CFG["aree"]["colon-retto"]["scalini"][-1] == 21
