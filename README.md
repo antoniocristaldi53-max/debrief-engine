@@ -295,3 +295,35 @@ Dall'edizione del 18/12 (riordino editoriale dichiarato in nota eso-gastrico):
   Follow-Up Recommendations, Sociodemographic Factors…», coorte retrospettiva pesata 1,2 (57,8).
   Guideline, consensus statement/conference, Delphi consensus e position statement non cambiano.
   Test: `test_raccomandazioni_di_follow_up_non_sono_linea_guida`.
+
+## Correzioni del 22/12/2026
+
+Dalle note delle edizioni del 17, 18, 20, 21 e 22/12 (proposte dichiarate in «nota» e nei riassunti):
+
+- **Cifre attaccate a lettere, trattini o decimali** non sono più numerosità: «GLP-1 RAs in Adults»
+  (PMID 43197458, JAMA Surg: n_pazienti 1 → 2.350.768, da `piccola_serie` a `grande_coorte`),
+  «eCura-C2 gastric cancer patients» (PMID 43193719: 2 → 105), «4.53 for standard cases» (PMID
+  43195246, note operatorie da LLM: 89 → nessun campione, il lavoro non ha pazienti).
+- **Rapporto linfonodale**: una frazione subito dopo lo stadio N («ypT1cN1 (2/41)») o seguita da
+  «nodes» non è il campione (PMID 43197111, video-caso di DCP: 41 → nessuno; ora `case_report`).
+- **«the remaining N patients»** è un sottoinsieme di sensibilità (PMID 43209045: 56 → 15).
+- **Casi e controlli** nella stessa frase, uniti da «and», si sommano anche fuori dalle frasi di
+  appaiamento (PMID 43223826, viroma orale: 223 controlli → 269).
+- **Campione dichiarato come analizzato** («The analysis included 89 patients», «N were included in
+  the final analysis») vale come campione analizzato, come l'appaiamento; il massimo resta `n_totale`
+  (PMID 43216042: 110 → 89, ora `piccola_serie`).
+- **Cascata di interventi**: «N patients underwent X. Of these, …, and M (p%) underwent Y» prende
+  l'ultimo anello (PMID 43216477, citoriduzione secondaria: 362 → 35, ora `piccola_serie`). È più
+  stretta del pattern «Of N …, M (x%)» scartato il 03/12: serve «underwent» in entrambe le frasi.
+- **Consensi su dataset minimi** (`consenso_metrica_titolo`: minimum/core dataset, data set,
+  reporting standards/items): il Delphi ANZ sulla chirurgia antireflusso (PMID 43193832, 17 e 20/12)
+  passa da `linea_guida_da_titolo` (peso 1,2) a `consenso_metrica`.
+- **HPB con scalino a 21 giorni** (`scalini: [3, 7, 10, 14, 21]`) e query supplementare HPB per i
+  giorni 15-28. Lo scalino scatta solo se a 14 giorni il motore trova meno di 3 selezionabili: il
+  22/12 ne trovava 3 (2 poi esclusi in redazione), quindi su quell'edizione non avrebbe cambiato nulla.
+- **Non applicata**: la pipeline NLP sulle colecistectomie (PMID 43211407, n = 9.339 del sistema,
+  metriche su un sottoinsieme revisionato di dimensione non riportata): l'abstract non dichiara il
+  sottoinsieme, non c'è un numero corretto da estrarre.
+- **Impatto** su 798 record reali (pool del 22/12 e casi citati): cambiano 15 valori, tutti nella
+  direzione della nota; l'ordine delle top-7 del 22/12 non cambia. Test: 9 nuovi (`test_*` del 22/12),
+  fra cui il controllo che ogni area con scalini oltre 14 giorni abbia la query supplementare.

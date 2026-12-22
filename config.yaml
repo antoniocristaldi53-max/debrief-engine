@@ -159,6 +159,15 @@ query:
       "J Anus Rectum Colon",   # 24/11/2026
       "J Crohns Colitis", "J Surg Res"]   # 27/11/2026
   supplementare:
+    # 22/12/2026: HPB con scalino a 21 giorni. Riviste HPB e generaliste chirurgiche/oncologiche,
+    # escluse quelle solo coloproctologiche, esofago-gastriche, bariatriche e di parete.
+    hpb: ["HPB (Oxford)", "J Hepatobiliary Pancreat Sci", "Pancreatology", "J Hepatol",
+          "Gastroenterology", "Gut", "Lancet Gastroenterol Hepatol", "Ann Surg", "Br J Surg",
+          "JAMA Surg", "BJS Open", "Ann Surg Oncol", "Eur J Surg Oncol", "J Surg Oncol", "Surg Oncol",
+          "J Gastrointest Surg", "J Am Coll Surg", "Surgery", "Am J Surg", "World J Surg",
+          "Surg Endosc", "Langenbecks Arch Surg", "Updates Surg", "Int J Surg", "Ann Surg Treat Res",
+          "Ann Gastroenterol Surg", "BMC Surg", "Am Surg", "ANZ J Surg", "Can J Surg",
+          "Ann R Coll Surg Engl", "J Robot Surg", "J Laparoendosc Adv Surg Tech A", "J Surg Res"]
     parete: ["Hernia", "Surg Endosc", "BJS Open", "Ann Surg", "Br J Surg", "JAMA Surg",
              "Am J Surg", "J Am Coll Surg", "World J Surg", "Langenbecks Arch Surg",
              "Updates Surg", "Int J Surg", "Surgery",
@@ -173,7 +182,9 @@ query:
 aree:
   hpb:
     label: "HPB"
-    scalini: [3, 7, 10, 14]
+    # 22/12/2026: al tetto dei 14 giorni 3 selezionabili su 79 in finestra (62 già usciti), di cui
+    # 2 fuori area: l'HPB esaurisce il pool per deduplica. Scalino aggiuntivo a 21 giorni.
+    scalini: [3, 7, 10, 14, 21]
     termini:
       1.0: [pancreaticoduodenectomy, pancreatectomy, hepatectomy, liver resection, hepatobiliary,
             pancreatic cancer, hepatocellular carcinoma, cholangiocarcinoma,
@@ -405,7 +416,11 @@ scarti:
   # 01/12/2026: consenso su una metrica, non su una pratica clinica -> segnale consenso_metrica,
   # senza il peso 1,2 delle linee guida (PMID 43111145, textbook oncologic outcome in CRS+HIPEC
   # da Delphi, 57,3). Vale solo se il titolo non contiene guideline/recommendations/position statement.
-  consenso_metrica_titolo: "\\b(textbook (oncologic(al)? )?outcomes?|core outcome sets?|outcome measures?|quality (indicators?|metrics?|measures?)|benchmarks?|benchmarking|scores?|scoring|definitions?|classifications?|terminology|nomenclature|grading)\\b"
+  # 22/12/2026, PMID 43193832 (ANZ J Surg, «Establishing a Novel Minimum Dataset for Anti-Reflux
+  # Surgery-Results From a Binational Delphi Consensus»): dataset minimo e textbook outcome, cioè una
+  # metrica, prendevano linea_guida_da_titolo e il peso 1,2 (17 e 20/12). Dataset minimi, data set
+  # e standard di reporting sono metriche.
+  consenso_metrica_titolo: "\\b(minimum (core )?data ?sets?|core data ?sets?|data ?sets?|reporting (standards?|items?)|textbook (oncologic(al)? )?outcomes?|core outcome sets?|outcome measures?|quality (indicators?|metrics?|measures?)|benchmarks?|benchmarking|scores?|scoring|definitions?|classifications?|terminology|nomenclature|grading)\\b"
   segnali_editoriali:    # non scartano: marcano per il riordino del modello
     "Case Reports": case_report
     "Video-Audio Media": video

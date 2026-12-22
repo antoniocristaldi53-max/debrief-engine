@@ -1192,3 +1192,100 @@ def test_raccomandazioni_di_follow_up_non_sono_linea_guida():
                 "Consensus conference on the management of rectal cancer: summary of "
                 "recommendations"):
         assert "linea_guida_da_titolo" in rec(tit)["segnali"], tit
+
+
+# --- 22/12/2026: proposte dai debrief del 17-22/12 -----------------------------------------
+def test_numero_attaccato_a_sigla_o_trattino_non_e_campione():
+    # PMID 43197458 (JAMA Surg): «GLP-1 RAs in Adults» dava n_pazienti = 1 e piccola_serie
+    r = rec("Weight Loss After Metabolic and Bariatric Surgery vs GLP-1 RAs in Adults With Class "
+            "II or III Obesity.", rivista="JAMA Surg",
+            abstract="RESULTS: A total of 2 350 768 patients were included (mean [SD] age, 49.6 "
+                     "[13.7] years); 230 467 (9.8%) underwent MBS. " * 2)
+    assert rules.n_pazienti(r) == 2350768
+    assert "grande_coorte" in r["segnali"] and "piccola_serie" not in r["segnali"]
+    # PMID 43193719 (Langenbecks Arch Surg): «eCura-C2 gastric cancer patients» dava 2
+    r = rec("The optimal time of additional surgery after non-curative endoscopic submucosal "
+            "dissection in eCura-C2 gastric cancer patients.",
+            abstract="METHODS: A retrospective study was conducted. A total of 105 patients were "
+                     "included: early surgery group (n = 72) and delayed surgery group (n = 33).")
+    assert rules.n_pazienti(r) == 105
+
+
+def test_decimali_non_sono_campioni():
+    # PMID 43195246 (note operatorie da LLM): «4.53 for standard cases» dava 53, «3.89 in
+    # high-complexity cases» 89; il campione sono 45 note, nessun paziente
+    r = rec("Operative notes under pressure: assessing large language models",
+            abstract="RESULTS: The mean score across all 45 notes was 4.24. Overall scores declined "
+                     "from 4.53 for standard cases to 3.89 in high-complexity cases (P < 0.001).")
+    assert rules.n_pazienti(r) is None
+    assert "piccola_serie" not in r["segnali"]
+
+
+def test_rapporto_linfonodale_non_e_campione():
+    # PMID 43197111 (Ann Surg Oncol): caso singolo, «ypT1cN1 (2/41) R0» dava 41
+    r = rec("Resection Without Reconstruction of the Occluded Superior Mesenteric Vein in Locally "
+            "Advanced Pancreatic Cancer", rivista="Ann Surg Oncol",
+            abstract="BACKGROUND: In LA-PDAC, venous obstruction may preclude resection. METHODS: A "
+                     "60-year-old man with LA-PDAC presented with SMV obstruction. RESULTS: The "
+                     "postoperative course was uneventful. Histopathologic examination confirmed "
+                     "PDAC, staged ypT1cN1 (2/41) R0.")
+    assert rules.n_pazienti(r) is None
+    assert "case_report" in r["segnali"] and "piccola_serie" not in r["segnali"]
+    t = "Lymph node ratio was 3/25 (12%) positive nodes in 120 patients."
+    assert rules.n_pazienti(rec("Study", abstract=t)) == 120
+
+
+def test_sottoinsieme_rimanente_non_e_campione():
+    # PMID 43209045 (J Hepatobiliary Pancreat Sci): «in the remaining 56 patients» dava 56
+    t = ("METHODS: Paired-tissue miRNA profiling was performed on 15 patients from a 71-patient "
+         "metabolomic cohort. RESULTS: In a within-cohort sensitivity analysis, both metabolites "
+         "met the criteria in the remaining 56 patients.")
+    assert rules.n_pazienti(rec("Paired MicroRNA-Metabolite Analysis", abstract=t)) == 15
+
+
+def test_casi_e_controlli_si_sommano():
+    # PMID 43223826 (Pancreatology): «46 patients with PDAC and 223 healthy controls» dava 223
+    t = ("METHODS: We performed metagenomic analysis of saliva samples from 46 patients with PDAC "
+         "and 223 healthy controls (HC). RESULTS: Beta diversity differed.")
+    assert rules.n_pazienti(rec("Oral virome in pancreatic cancer", abstract=t)) == 269
+
+
+def test_campione_analizzato_dichiarato():
+    # PMID 43216042 (Obes Surg): «Of 110 patients who underwent surgery ... The analysis
+    # included 89 patients» dava 110
+    t = ("METHODS: Of 110 patients who underwent surgery, nine did not attend follow-up. Among "
+         "the 101 who returned, 12 were excluded. The analysis included 89 patients (median age, "
+         "36 years).")
+    r = rec("Liver elasticity after sleeve gastrectomy", abstract=t)
+    assert rules.n_pazienti(r) == 89 and rules.n_campione(r)[0] == 110
+    t2 = "A total of 300 patients were screened; 250 patients were included in the final analysis."
+    assert rules.n_pazienti(rec("Study", abstract=t2)) == 250
+
+
+def test_cascata_di_interventi_prende_l_ultimo_anello():
+    # PMID 43216477 (Surg Oncol): 362 CRS del centro, 35 citoriduzioni secondarie studiate
+    t = ("RESULTS: During the study period, 362 patients underwent CRS for CRPM. Of these, 246 "
+         "developed recurrent disease, and 35 (14.2%) underwent sCRS. Major complications "
+         "occurred in 14%.")
+    r = rec("Outcomes of secondary cytoreductive surgery for recurrent colorectal peritoneal "
+            "metastases", abstract=t)
+    assert rules.n_pazienti(r) == 35 and rules.n_campione(r)[0] == 362
+
+
+def test_delphi_su_dataset_minimo_e_consenso_metrica():
+    # PMID 43193832 (ANZ J Surg, 17 e 20/12): linea_guida_da_titolo e peso 1,2 su un consenso
+    # che definisce un dataset minimo e un textbook outcome
+    r = rec("Establishing a Novel Minimum Dataset for Anti-Reflux Surgery-Results From a "
+            "Binational Delphi Consensus.", rivista="ANZ J Surg")
+    assert "consenso_metrica" in r["segnali"] and "linea_guida_da_titolo" not in r["segnali"]
+    assert "linea_guida_da_titolo" in rec("Delphi consensus on the management of "
+                                          "anti-reflux surgery")["segnali"]
+
+
+def test_scalini_oltre_14_giorni_hanno_la_query_supplementare():
+    # 22/12/2026: HPB a 21 giorni; senza la query supplementare il motore si fermava (KeyError)
+    for key, area in CFG["aree"].items():
+        if max(area["scalini"]) > 14:
+            assert key in CFG["query"]["supplementare"], key
+            assert max(area["scalini"]) in CFG["emivita_ore"], key
+    assert CFG["aree"]["hpb"]["scalini"][-1] == 21

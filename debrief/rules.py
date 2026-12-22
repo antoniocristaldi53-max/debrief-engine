@@ -69,7 +69,12 @@ _DECINE = {w: 10 * (i + 2) for i, w in enumerate(
     "twenty thirty forty fifty sixty seventy eighty ninety".split())}
 _LETTERE = (r"(?:" + "|".join(_DECINE) + r")(?:-(?:" + "|".join(list(_UNITA_LETTERE)[1:10]) + r"))?"
             r"|" + "|".join(sorted(_UNITA_LETTERE, key=len, reverse=True)))
-_NUM = r"(" + _CIFRE + r"|(?<![A-Za-z-])(?:" + _LETTERE + r")(?![A-Za-z]))"
+# 22/12/2026: le cifre non devono essere attaccate a lettere, trattini o decimali. PMID 43197458
+# (JAMA Surg, 2.350.768 pazienti): «GLP-1 RAs in Adults» nel titolo dava n_pazienti = 1; PMID
+# 43193719 (eCura-C2, 105 pazienti): «eCura-C2 gastric cancer patients» dava 2; PMID 43195246 (note
+# operatorie da LLM): «4.53 for standard cases» e «3.89 in high-complexity cases» davano 53 e 89.
+_NUM = (r"((?<![A-Za-z0-9_.,-])(?:" + _CIFRE + r")|(?<![A-Za-z-])(?:" + _LETTERE
+        + r")(?![A-Za-z]))")
 _UNITA = (r"patients|participants|subjects|individuals|cases|procedures|operations|repairs|"
           r"resections|hernias|adults|women|men|children|persons|people|invitees|recipients|"
           r"donors|survivors|hepatectomies|gastrectomies|esophagectomies|colectomies|"
@@ -162,6 +167,10 @@ def _numeri_con_unita(text: str, con_posizione: bool = False,
                 v = _intero(inc.group(1))
                 vals.append((v, inc.start(), inc.end(), inc.group(0)) if con_posizione else v)
             continue
+        # 22/12/2026, PMID 43209045 (miRNA nel carcinoma biliare): «in the remaining 56 patients»
+        # è il sottoinsieme di un'analisi di sensibilità, non il campione (15 pazienti appaiati)
+        if re.search(r"\bremaining\s*$", pre):
+            continue
         if re.search(r"\b(per|every)\s*$", pre) \
                 or re.search(r"\b(nearly|approximately|about|around|roughly)\s*$", pre):
             continue
@@ -221,6 +230,59 @@ _RASSEGNA = re.compile(r"systematic review|scoping review|umbrella review|meta-a
 _UNITA_BIBLIOGRAFICHE = re.compile(r"\b(?:records|reports|citations|articles)$", re.I)
 
 
+# 22/12/2026, PMID 43197111 (Ann Surg Oncol, caso singolo di DCP senza ricostruzione venosa):
+# «ypT1cN1 (2/41) R0» dava n_pazienti = 41, i linfonodi esaminati, e toglieva il segnale
+# case_report. Una frazione subito dopo lo stadio N o seguita da «nodes» è il rapporto linfonodale.
+_N_STADIO_PRIMA = re.compile(r"(?:(?:\bT[0-4]|\bT[0-4][a-d]|\b(?:y?p|c)T[0-4][a-d]?|\b)N[0-3][a-c]?|"
+                             r"\bnodes?)\s*$")
+_NODI_DOPO = re.compile(r"\s*(?:\w+\s+){0,2}?(?:lymph\s+)?nodes?\b", re.I)
+# 22/12/2026, PMID 43223826 (Pancreatology, viroma orale): «46 patients with PDAC and 223 healthy
+# controls» dava 223, i soli controlli. Casi e controlli nella stessa frase, uniti da «and», valgono
+# come candidato somma (la regola esisteva solo nelle frasi di appaiamento).
+_CASI_CONTROLLI_GAP = 80
+# 22/12/2026, PMID 43216042 (Obes Surg, sleeve ed elastografia): «Of 110 patients who underwent
+# surgery ... The analysis included 89 patients» dava 110. Il campione dichiarato come analizzato è
+# il campione analizzato; il massimo resta n_totale.
+_ANALIZZATI = re.compile(
+    r"\b(?:the\s+(?:final\s+)?analysis\s+(?:included|comprised)|(?:were|was)\s+(?:finally\s+)?"
+    r"included\s+in\s+the\s+(?:final\s+)?analysis)", re.I)
+# 22/12/2026, PMID 43216477 (Surg Oncol, citoriduzione secondaria): «362 patients underwent CRS
+# for CRPM. Of these, 246 developed recurrent disease, and 35 (14.2%) underwent sCRS» dava 362,
+# l'attività del centro. In una cascata «N patients underwent X. Of these, ... and M (p%)
+# underwent Y» il campione analizzato è l'ultimo anello.
+_CASCATA = re.compile(r"(" + _CIFRE + r")\s+patients\s+underwent\b[^.]*\.\s+Of\s+(?:these|them),\s+"
+                      r"[^.]*?\band\s+(" + _CIFRE + r")\s*\(\s*\d+(?:[.,]\d+)?\s*%\s*\)\s+underwent\b")
+
+
+def _frazione_linfonodale(text: str, m: re.Match) -> bool:
+    return bool(_N_STADIO_PRIMA.search(text[max(0, m.start() - 20):m.start()])
+                or _NODI_DOPO.match(text, m.end()))
+
+
+def _casi_e_controlli(text: str) -> list[int]:
+    nums = sorted(_numeri_con_unita(text, True), key=lambda x: x[1])
+    out = []
+    for a, b in zip(nums, nums[1:]):
+        tra = text[a[2]:b[1]]
+        if re.search(r"\bcontrols\b", b[3], re.I) and not re.search(r"\bcontrols\b", a[3], re.I) \
+                and len(tra) <= _CASI_CONTROLLI_GAP and re.search(r"\band\b", tra) \
+                and not re.search(r"[.;]", tra):
+            out.append(a[0] + b[0])
+    return out
+
+
+def _analizzati(text: str) -> int | None:
+    vals = []
+    for m in _ANALIZZATI.finditer(text):
+        dopo = [x[0] for x in _numeri_con_unita(text[m.end():m.end() + 40], True) if x[1] < 5]
+        prima = [x[0] for x in _numeri_con_unita(text[max(0, m.start() - 40):m.start()], True)
+                 if x[2] >= len(text[max(0, m.start() - 40):m.start()]) - 25]
+        vals += dopo if m.group(0).lower().startswith("the") else prima
+    for m in _CASCATA.finditer(text):
+        vals.append(_intero(m.group(2)))
+    return max(vals) if vals else None
+
+
 def _appaiati_nella_frase(frase: str) -> int | None:
     chiavi = [m.start() for m in _APPAIAMENTO.finditer(frase)]
     bracci = [(min(abs(m.start() - k) for k in chiavi), _intero(m.group(1)) + _intero(m.group(2)))
@@ -246,14 +308,18 @@ def _appaiati_nella_frase(frase: str) -> int | None:
 
 
 def n_campione(rec: dict) -> tuple[int | None, int | None]:
-    """(totale, appaiati): il totale è il massimo trovato, gli appaiati il campione analizzato
-    dopo propensity score matching quando l'abstract lo dichiara."""
+    """(totale, analizzati): il totale è il massimo trovato; gli analizzati sono il campione
+    dopo propensity score matching quando l'abstract lo dichiara oppure, in mancanza, il campione
+    dichiarato come analizzato (22/12/2026)."""
     text = f'{rec["titolo_en"]} {rec["abstract"]}'
     rassegna = bool(_RASSEGNA.search(text))
     vals = [v for v, _, _, frammento in _numeri_con_unita(text, True)
             if not (rassegna and _UNITA_BIBLIOGRAFICHE.search(frammento))]
     vals += [_intero(m.group(1)) + _intero(m.group(2)) for m in _BRACCI_CONFRONTO.finditer(text)]
+    vals += _casi_e_controlli(text)
     for m in [*_FRAZIONE.finditer(text), *_FRAZIONE_PERC.finditer(text)]:
+        if _frazione_linfonodale(text, m):
+            continue
         num, den = _intero(m.group(1)), _intero(m.group(2))
         if den >= num and den >= 10:
             vals.append(den)
@@ -265,6 +331,8 @@ def n_campione(rec: dict) -> tuple[int | None, int | None]:
             if v and v < 50_000_000:
                 app.append(v)
     app_max = max(app) if app else None
+    if app_max is None:
+        app_max = _analizzati(text)
     tot = max(vals + ([app_max] if app_max else [])) if (vals or app_max) else None
     return tot, app_max
 
