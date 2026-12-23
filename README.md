@@ -12,6 +12,8 @@ Il codice fa la parte meccanica che prima stava dentro il prompt del task:
 | Aree e confini | `rules.classifica()` | una sola area per PMID; confine HPB/colon-retto, proctologia ≥ 1,8, ovaio fuori dal colon-retto |
 | Deduplica | `pipeline.run()` | scarta i PMID già pubblicati **prima** del ranking |
 | Scalini | `pipeline.run()` | 72h→7→10→14 (alto volume), 7→10→14→21→28 (basso volume), stop al primo con ≥ 3 |
+| Esclusioni per pertinenza | `config.yaml` → `esclusioni_pmid` | PMID esclusi in redazione: non selezionabili, contati come `esclusi_pertinenza`, la finestra si allarga da sola |
+| Minimo per area | `formula.minimo_area_esclude_segnali` | preclinici, case report, sintesi di congresso e di casi restano pubblicabili ma non fermano l'allargamento (`selezionabili_per_minimo`) |
 | Punteggio | `rules.punteggio()` | `(0,35×rivista + 0,45×keyword + 0,20×recency)×100`, emivita per scalino, peso 1,2 linee guida, penalità 0,70 |
 
 Il modello (scheduled task) riceve `candidati.json` e fa solo la parte editoriale:

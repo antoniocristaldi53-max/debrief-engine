@@ -1,6 +1,7 @@
 """Test sui casi reali che il prompt del task documenta come errori già commessi."""
 import datetime as dt
 import json
+import pathlib
 
 import pytest
 from lxml import etree
@@ -1290,3 +1291,73 @@ def test_scalini_oltre_14_giorni_hanno_la_query_supplementare():
             assert max(area["scalini"]) in CFG["emivita_ore"], key
     assert CFG["aree"]["hpb"]["scalini"][-1] == 21
     assert CFG["aree"]["colon-retto"]["scalini"][-1] == 21
+
+
+# --- regole dal debrief del 23/12/2026 --------------------------------------------------------
+CASI_23_12 = json.loads((pathlib.Path(__file__).parent / "dati" / "casi_2026-12-23.json").read_text())
+
+
+def caso(pmid):
+    r = {**CASI_23_12[pmid], "autori": [], "revisione_paritaria": True}
+    r["segnali"] = rules.segnali(r, CFG)
+    return r
+
+
+def test_esclusi_in_rct_danno_il_denominatore():
+    # PMID 43224286 (BMC Surg): «the 11 excluded patients (11.2%)» dava n_pazienti = 11
+    assert rules.n_pazienti(caso("43224286")) == 98
+    t = "Of the enrolled patients, 12 patients were excluded (10%). Outcomes were similar."
+    assert rules.n_pazienti(rec("Trial", abstract=t)) == 120
+    t2 = "We studied 340 patients; 25 patients were lost to follow-up."
+    assert rules.n_pazienti(rec("Cohort", abstract=t2)) == 340
+
+
+def test_totale_inclusi_batte_la_coorte_storica():
+    # PMID 43227565 (PLASTIC-2): 198 è la coorte 2023, «In total 109 patients were included»
+    r = caso("43227565")
+    assert rules.n_pazienti(r) == 109 and rules.n_campione(r)[0] == 198
+
+
+def test_expert_consensus_su_un_punteggio_e_consenso_metrica():
+    # PMID 43109697 (VR-ISQ): prendeva solo il segnale video
+    sg = caso("43109697")["segnali"]
+    assert "consenso_metrica" in sg and "linea_guida_da_titolo" not in sg
+    # parole di consenso senza metrica: nessun segnale, e mai il peso 1,2
+    sg2 = rec("Management of perianal Crohn's disease: an expert consensus approach")["segnali"]
+    assert not {"consenso_metrica", "linea_guida_da_titolo"} & set(sg2)
+    assert "consenso_metrica" in rec("A Delphi study to define textbook outcome after "
+                                     "pancreatoduodenectomy")["segnali"]
+
+
+def _run_area(monkeypatch, recs, area, cfg=CFG, seen=()):
+    for r in recs:
+        r.update(scarto=None, doi_plausibile=True, **rules.classifica(r, cfg))
+    monkeypatch.setattr(pipeline, "recupera", lambda *a, **k: [dict(x) for x in recs])
+    monkeypatch.setattr(pipeline, "prepara", lambda rs, c, now: rs)
+    return pipeline.run(dt.date(2026, 12, 23), dt.datetime(2026, 12, 23, 9, 30,
+                        tzinfo=pipeline.ROMA), set(seen), cfg)
+
+
+def test_preclinico_non_ferma_l_allargamento(monkeypatch):
+    # 23/12/2026, colon-retto: fermo a 72 ore con 3 selezionabili, uno su 8 topi (PMID 43219994)
+    tre = [caso("43227563"), caso("43226845"), caso("43219994")]
+    assert "preclinico" in tre[2]["segnali"]
+    vecchio = rec("Robotic versus laparoscopic colectomy for colon cancer outcomes",
+                  rivista="Dis Colon Rectum", edat="2026-12-18T10:00:00", pmid="900")
+    out = _run_area(monkeypatch, tre + [vecchio], "colon-retto")["aree"]["colon-retto"]
+    assert out["scalino_giorni"] == 7
+    t0 = out["tentativi_scalini"][0]
+    assert t0["selezionabili"] == 3 and t0["selezionabili_per_minimo"] == 2
+    assert {"43219994", "900"} <= {a["pmid"] for a in out["articoli"]}   # resta pubblicabile
+
+
+def test_esclusioni_pmid_allargano_la_finestra(monkeypatch):
+    epat = [rec(f"Liver resection outcomes {i}", rivista="HPB (Oxford)", pmid=p,
+                edat="2026-12-22T10:00:00") for i, p in enumerate(["43223298", "701", "702"])]
+    vecchio = rec("Hepatectomy for colorectal liver metastases outcomes", rivista="HPB (Oxford)",
+                  edat="2026-12-18T10:00:00", pmid="703")
+    res = _run_area(monkeypatch, epat + [vecchio], "hpb")
+    out = res["aree"]["hpb"]
+    assert out["scalino_giorni"] == 7 and out["tentativi_scalini"][0]["esclusi_pertinenza"] == 1
+    assert "43223298" not in {a["pmid"] for a in out["articoli"] + out["riserve"]}
+    assert "43223298" in res["esclusi_pertinenza"]

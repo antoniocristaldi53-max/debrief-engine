@@ -140,6 +140,12 @@ _COPPIE = re.compile(r"(" + _CIFRE + r")\s+(?:well-)?(?:matched\s+)?pairs\b", re
 _OGNI_GRUPPO = re.compile(_NUM + r"\s+(?:[A-Za-z-]+\s+){0,4}?(?:in each (?:group|cohort|arm)\b|each\b)", re.I)
 
 
+_ESCLUSI_IN = re.compile(r"\b(?:excluded|withdrawn|dropped|lost|ineligible)\b", re.I)
+_ESCLUSI_DOPO = re.compile(r"\s+(?:were|was)\s+(?:subsequently\s+|later\s+)?"
+                           r"(?:excluded|withdrawn|lost)\b", re.I)
+_PERC_DOPO = re.compile(r"\s*\(\s*(\d+(?:[.,]\d+)?)\s*%\s*\)")
+
+
 def _intero(s: str) -> int:
     t = s.lower()
     if t in _UNITA_LETTERE:
@@ -170,6 +176,19 @@ def _numeri_con_unita(text: str, con_posizione: bool = False,
         # 22/12/2026, PMID 43209045 (miRNA nel carcinoma biliare): «in the remaining 56 patients»
         # è il sottoinsieme di un'analisi di sensibilità, non il campione (15 pazienti appaiati)
         if re.search(r"\bremaining\s*$", pre):
+            continue
+        # 23/12/2026, PMID 43224286 (BMC Surg, RCT dexmedetomidina): «imputations for the 11
+        # excluded patients (11.2%)» dava n_pazienti = 11. Gli esclusi, ritirati o persi non sono
+        # il campione; con la percentuale fra parentesi danno il denominatore (11/0,112 = 98).
+        if _ESCLUSI_IN.search(m.group(0)) or _ESCLUSI_DOPO.match(text, m.end()):
+            perc = _PERC_DOPO.match(text, m.end()) or (
+                _ESCLUSI_DOPO.match(text, m.end())
+                and _PERC_DOPO.match(text, _ESCLUSI_DOPO.match(text, m.end()).end()))
+            if perc and m.group(1)[0].isdigit():
+                p = float(perc.group(1).replace(",", "."))
+                if 0 < p < 100:
+                    v = round(_intero(m.group(1)) * 100 / p)
+                    vals.append((v, m.start(), m.end(), m.group(0)) if con_posizione else v)
             continue
         if re.search(r"\b(per|every)\s*$", pre) \
                 or re.search(r"\b(nearly|approximately|about|around|roughly)\s*$", pre):
@@ -254,6 +273,15 @@ _CASCATA = re.compile(r"(" + _CIFRE + r")\s+patients\s+underwent\b[^.]*\.\s+Of\s
                       r"[^.]*?\band\s+(" + _CIFRE + r")\s*\(\s*\d+(?:[.,]\d+)?\s*%\s*\)\s+underwent\b")
 
 
+# 23/12/2026, PMID 43227565 (PLASTIC-2): «from 41% (82/198) in 2023 to 24% (26/109) in 2024» dava
+# n_pazienti = 198, la coorte storica, mentre «In total 109 patients were included» è la coorte di
+# studio. Il campione dichiarato come totale degli inclusi vale come campione analizzato.
+_INCLUSI_TOTALE = re.compile(
+    r"\b(?:in total,?|a total of|overall,?)\s+(" + _CIFRE + r")\s+(?:[A-Za-z-]+\s+){0,2}?"
+    r"(?:patients|participants|subjects|individuals)\s+(?:were|was)\s+(?:finally\s+)?"
+    r"(?:included|enrol?led|randomi[sz]ed|analy[sz]ed)\b", re.I)
+
+
 def _frazione_linfonodale(text: str, m: re.Match) -> bool:
     return bool(_N_STADIO_PRIMA.search(text[max(0, m.start() - 20):m.start()])
                 or _NODI_DOPO.match(text, m.end()))
@@ -280,6 +308,8 @@ def _analizzati(text: str) -> int | None:
         vals += dopo if m.group(0).lower().startswith("the") else prima
     for m in _CASCATA.finditer(text):
         vals.append(_intero(m.group(2)))
+    for m in _INCLUSI_TOTALE.finditer(text):
+        vals.append(_intero(m.group(1)))
     return max(vals) if vals else None
 
 
@@ -530,6 +560,14 @@ def segnali(rec: dict, cfg: dict) -> list[str]:
             out.append("consenso_metrica")
         else:
             out.append("linea_guida_da_titolo")
+    # 23/12/2026, PMID 43109697 (VR-ISQ, «Video-Based Expert Consensus Approach»): altre parole di
+    # consenso (expert consensus, Delphi, consensus-based...) valgono solo con una metrica nel
+    # titolo e danno consenso_metrica, mai il peso 1,2
+    elif not {"linea_guida", "consenso_metrica"} & set(out) and s.get("consenso_titolo") \
+            and re.search(s["consenso_titolo"], titolo, re.I) \
+            and not LINEA_GUIDA_NO.search(titolo) and not LINEA_GUIDA_PRATICA.search(titolo) \
+            and re.search(s["consenso_metrica_titolo"], titolo, re.I):
+        out.append("consenso_metrica")
     if "video" not in out and (re.search(r"\bvideo\b", titolo, re.I) or (
             s.get("video_abstract") and re.search(s["video_abstract"], rec["abstract"], re.I))):
         out.append("video")

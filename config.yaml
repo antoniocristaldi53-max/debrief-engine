@@ -62,6 +62,13 @@ formula:
   # rientrano comunque, per non lasciare l'area sotto la top-7 che il pool consente.
   massimo_per_fascicolo: 3
   minimo_area: 3
+  # 23/12/2026: lavori che non contano per fermare l'allargamento della finestra. Il 23/12 il
+  # colon-retto si è fermato a 72 ore con 3 selezionabili, uno dei quali era uno studio su 8 topi
+  # (PMID 43219994, 23,0). Con questi segnali il lavoro resta selezionabile e può uscire nella
+  # top-7, ma lo scalino si allarga finché ci sono 'minimo_area' lavori senza questi segnali; al
+  # tetto si pubblica quel che c'è. La riammissione delle riprese continua a contare tutti i
+  # selezionabili.
+  minimo_area_esclude_segnali: [preclinico, case_report, sintesi_congresso, sintesi_casi]
   boundary_max_len: 6       # termini <= 6 caratteri solo con confine di parola
 
 # Emivita (ore) per scalino di finestra (giorni)
@@ -329,6 +336,16 @@ aree:
 # ancorato da 'esophageal atresia'. Un record con questi termini non riceve un'area.
 esclusioni_globali: [neonatal surgery, neonatal surgical, atresia]
 
+# 23/12/2026: esclusioni per pertinenza decise dal redattore, per PMID. Un lavoro escluso in
+# redazione non viene pubblicato, quindi non entra nei PMID già usciti e il motore lo riproponeva
+# ogni giorno: i due lavori di J Hepatol qui sotto sono stati esclusi a mano il 22 e il 23/12 e
+# hanno lasciato l'HPB con 1 lavoro il 22/12. Il motore li tratta come non selezionabili e li
+# conta in tentativi_scalini come 'esclusi_pertinenza', così la finestra si allarga da sola.
+# Una riga per PMID, con rivista, motivo e data: si aggiunge solo su decisione di Antonio.
+esclusioni_pmid:
+  "43223298": "J Hepatol, immunologia dell'insufficienza epatica acuta pediatrica: epatologia pediatrica non chirurgica (22-23/12/2026)"
+  "43167118": "J Hepatol, sviluppo regolatorio dell'acido obeticolico nella colangite biliare primitiva: epatologia medica (22-23/12/2026)"
+
 # 30/11/2026: riammissione dei già usciti per le aree a basso volume. Parete e proctologia
 # uscivano vuote al tetto dei 28 giorni con 56/62 e 23/30 record già pubblicati: tutto MEDLINE
 # produce meno di 2 lavori di proctologia al giorno. Se al tetto l'area resta sotto
@@ -432,7 +449,13 @@ scarti:
   # Surgery-Results From a Binational Delphi Consensus»): dataset minimo e textbook outcome, cioè una
   # metrica, prendevano linea_guida_da_titolo e il peso 1,2 (17 e 20/12). Dataset minimi, data set
   # e standard di reporting sono metriche.
-  consenso_metrica_titolo: "\\b(minimum (core )?data ?sets?|core data ?sets?|data ?sets?|reporting (standards?|items?)|textbook (oncologic(al)? )?outcomes?|core outcome sets?|outcome measures?|quality (indicators?|metrics?|measures?)|benchmarks?|benchmarking|scores?|scoring|definitions?|classifications?|terminology|nomenclature|grading)\\b"
+  # 23/12/2026, PMID 43109697 (Dis Colon Rectum, «The Ventral Rectopexy Intraoperative Score of
+  # Quality: A Video-Based Expert Consensus Approach»): «expert consensus» non era fra le parole
+  # di consenso e il punteggio prendeva solo il segnale video. Le parole di consenso senza
+  # raccomandazioni di pratica (consenso_titolo) contano solo insieme a una metrica, e danno
+  # consenso_metrica, mai il peso 1,2. Aggiunti gli strumenti di valutazione fra le metriche.
+  consenso_titolo: "\\b(expert consensus|consensus[- ]based|consensus (approach|study|meeting|process|panel|exercise|survey|project)|delphi)\\b"
+  consenso_metrica_titolo: "\\b(minimum (core )?data ?sets?|core data ?sets?|data ?sets?|reporting (standards?|items?)|textbook (oncologic(al)? )?outcomes?|core outcome sets?|outcome measures?|quality (indicators?|metrics?|measures?)|benchmarks?|benchmarking|scores?|scoring|definitions?|classifications?|terminology|nomenclature|grading|assessment tools?|rating scales?)\\b"
   segnali_editoriali:    # non scartano: marcano per il riordino del modello
     "Case Reports": case_report
     "Video-Audio Media": video

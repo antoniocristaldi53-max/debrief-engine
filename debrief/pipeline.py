@@ -153,6 +153,11 @@ def run(date: dt.date, now: dt.datetime, seen: set[str], cfg: dict,
     usati: set[str] = set()
     aree_out = {}
     f = cfg["formula"]
+    # 23/12/2026: esclusioni per pertinenza per PMID (config esclusioni_pmid)
+    esclusioni = {str(k): v for k, v in (cfg.get("esclusioni_pmid") or {}).items()}
+    # 23/12/2026: segnali che non contano per fermare l'allargamento (minimo_area_esclude_segnali)
+    deboli = set(f.get("minimo_area_esclude_segnali") or [])
+    esclusi_trovati: dict[str, str] = {}
     for key, area in cfg["aree"].items():
         scalini = area["scalini"]
         supplementare_fatto = False
@@ -169,13 +174,20 @@ def run(date: dt.date, now: dt.datetime, seen: set[str], cfg: dict,
             in_fin = [r for r in by_pmid.values() if r["area"] == key and r["edat"]
                       and dt.date.fromisoformat(r["edat"][:10]) >= da]
             scartati = [r for r in in_fin if r["scarto"]]
-            dedup = [r for r in in_fin if not r["scarto"] and r["pmid"] in seen]
+            esclusi = [r for r in in_fin if not r["scarto"] and r["pmid"] in esclusioni]
+            for r in esclusi:
+                esclusi_trovati[r["pmid"]] = esclusioni[r["pmid"]]
+            dedup = [r for r in in_fin if not r["scarto"] and r["pmid"] in seen
+                     and r["pmid"] not in esclusioni]
             validi = [r for r in in_fin if not r["scarto"] and r["pmid"] not in seen
-                      and r["pmid"] not in usati]
+                      and r["pmid"] not in usati and r["pmid"] not in esclusioni]
+            forti = [r for r in validi if not deboli & set(r.get("segnali") or [])]
             tentativi.append({"scalino": n, "in_finestra": len(in_fin),
-                              "scarti_obbligatori": len(scartati), "gia_usciti": len(dedup),
-                              "selezionabili": len(validi)})
-            if len(validi) >= f["minimo_area"]:
+                              "scarti_obbligatori": len(scartati),
+                              "esclusi_pertinenza": len(esclusi), "gia_usciti": len(dedup),
+                              "selezionabili": len(validi),
+                              "selezionabili_per_minimo": len(forti)})
+            if len(forti) >= f["minimo_area"]:
                 break
         ripresi = []
         ra = cfg.get("riammissione") or {}
@@ -231,6 +243,7 @@ def run(date: dt.date, now: dt.datetime, seen: set[str], cfg: dict,
         "data_edizione": date.isoformat(), "generato": now.isoformat(),
         "recupero": log, "record_totali": len(by_pmid), "scarti_obbligatori": scarti_tot,
         "scartati_deduplica": dedup_tot, "pmid_gia_usciti_in_input": len(seen),
+        "esclusi_pertinenza": esclusi_trovati,
         "aree": aree_out,
     }
 
