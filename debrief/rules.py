@@ -144,6 +144,8 @@ _ESCLUSI_IN = re.compile(r"\b(?:excluded|withdrawn|dropped|lost|ineligible)\b", 
 _ESCLUSI_DOPO = re.compile(r"\s+(?:were|was)\s+(?:subsequently\s+|later\s+)?"
                            r"(?:excluded|withdrawn|lost)\b", re.I)
 _PERC_DOPO = re.compile(r"\s*\(\s*(\d+(?:[.,]\d+)?)\s*%\s*\)")
+_VOLUME_DOPO = re.compile(r"\s*(?:/\s*(?:year|yr|annum|month)\b|per\s+(?:year|annum|month)\b|"
+                          r"a\s+year\b|annually\b|each\s+year\b)", re.I)
 
 
 def _intero(s: str) -> int:
@@ -192,6 +194,11 @@ def _numeri_con_unita(text: str, con_posizione: bool = False,
             continue
         if re.search(r"\b(per|every)\s*$", pre) \
                 or re.search(r"\b(nearly|approximately|about|around|roughly)\s*$", pre):
+            continue
+        # 24/12/2026, PMID 43233396 (BJS, programma SMART su 20 pazienti): «at 100 cases/year»
+        # è il volume annuo del modello economico e dava n_pazienti = 100. Un numero seguito da
+        # «/year», «per year», «annually» è un volume, non il campione.
+        if _VOLUME_DOPO.match(text, m.end()):
             continue
         v = _intero(m.group(1))
         if not m.group(1)[0].isdigit():
@@ -282,6 +289,35 @@ _INCLUSI_TOTALE = re.compile(
     r"(?:included|enrol?led|randomi[sz]ed|analy[sz]ed)\b", re.I)
 
 
+# 24/12/2026, PMID 43233992 (ORACLE, Lancet Oncol): «564 patients were enrolled and screened and
+# 240 patients had organoid cultures successfully established and were randomly assigned» dava
+# n_pazienti = 564, gli arruolati allo screening. In un RCT il campione analizzato è quello
+# randomizzato: l'ultimo numero con unità prima di «randomly assigned/allocated» o «were
+# randomised» nella stessa frase (entro 200 caratteri). Il massimo resta n_totale.
+_RANDOMIZZATI = re.compile(r"\b(?:randomly\s+(?:assigned|allocated)|(?:were|was)\s+randomi[sz]ed)\b",
+                           re.I)
+# 24/12/2026, PMID 43233364 (Dis Colon Rectum, redo-IPAA): «Among 258 redo IPAA procedures, 14
+# patients (5.4%) required a pouch configuration change» dava 258, l'attività del centro, mentre lo
+# studio analizza i 14. Un sottogruppo «Among/Of N <interventi>, M patients (p%)» è il campione
+# solo se almeno una percentuale successiva ha M come denominatore («2 patients (14%)» = 2/14):
+# altrimenti è un esito sul totale («Of 300 hepatectomies, 30 patients (10%) required reoperation»).
+_SOTTOGRUPPO = re.compile(
+    r"\b(?:among|of)\s+(" + _CIFRE + r")\s+(?:[A-Za-z-]+\s+){0,3}?(?:procedures|operations|"
+    r"surger(?:y|ies)|interventions|resections|cases)\s*,\s*(" + _CIFRE + r")\s+patients\s*"
+    r"\(\s*\d+(?:[.,]\d+)?\s*%\s*\)", re.I)
+_K_PERC = re.compile(r"(?<![\d.,/])(\d+)\s+(?:[A-Za-z-]+\s+){0,2}?\(\s*(\d+(?:[.,]\d+)?)\s*%\s*\)")
+
+
+def _denominatore_confermato(text: str, da: int, m_val: int, n_val: int) -> bool:
+    for k in _K_PERC.finditer(text, da):
+        p = float(k.group(2).replace(",", "."))
+        if 0 < p < 100 and int(k.group(1)) < m_val:
+            d = int(k.group(1)) * 100 / p
+            if abs(d - m_val) <= max(1.0, 0.05 * m_val) and abs(d - n_val) > abs(d - m_val):
+                return True
+    return False
+
+
 def _frazione_linfonodale(text: str, m: re.Match) -> bool:
     return bool(_N_STADIO_PRIMA.search(text[max(0, m.start() - 20):m.start()])
                 or _NODI_DOPO.match(text, m.end()))
@@ -310,6 +346,16 @@ def _analizzati(text: str) -> int | None:
         vals.append(_intero(m.group(2)))
     for m in _INCLUSI_TOTALE.finditer(text):
         vals.append(_intero(m.group(1)))
+    for m in _RANDOMIZZATI.finditer(text):
+        inizio = max(text.rfind(". ", 0, m.start()) + 1, m.start() - 200)
+        prima = [x for x in _numeri_con_unita(text[inizio:m.start()], True)
+                 if not re.match(r"[nN]\s*=", x[3])]
+        if prima:
+            vals.append(max(prima, key=lambda x: x[1])[0])
+    for m in _SOTTOGRUPPO.finditer(text):
+        n_val, m_val = _intero(m.group(1)), _intero(m.group(2))
+        if m_val < n_val and _denominatore_confermato(text, m.end(), m_val, n_val):
+            vals.append(m_val)
     return max(vals) if vals else None
 
 
@@ -625,8 +671,15 @@ def segnali(rec: dict, cfg: dict) -> list[str]:
                      or (n is None and (re.search(s["sintesi_casi_testo"], ab, re.I)
                                         or re.search(s["sintesi_casi_case_report"], ab, re.I)))):
             out.append("sintesi_casi")
-        if not grande and (len(re.findall(s["preclinico_testo"], tit, re.I)) >= 1
-                           or len(re.findall(s["preclinico_testo"], ab, re.I)) >= 2):
+        # 24/12/2026, PMID 43233992 (ORACLE, Lancet Oncol): un RCT su 240 pazienti con adiuvante
+        # scelto su organoidi prendeva «preclinico» (× 0,75) per la parola «organoid». Uno studio
+        # clinico (RCT, PublicationType Clinical Trial, registrazione in un registro di trial, o
+        # pazienti randomizzati) non è preclinico anche se usa organoidi o modelli.
+        clinico = "rct" in out or any(t.startswith("Clinical Trial") for t in rec["tipi"]) \
+            or bool(s.get("preclinico_esclusione_clinica")
+                    and re.search(s["preclinico_esclusione_clinica"], ab, re.I))
+        if not grande and not clinico and (len(re.findall(s["preclinico_testo"], tit, re.I)) >= 1
+                                           or len(re.findall(s["preclinico_testo"], ab, re.I)) >= 2):
             out.append("preclinico")
     if rec.get("gia_uscito_il"):
         out.append("ripresa")   # 30/11/2026: riammesso dopo 21 giorni (vedi config riammissione)

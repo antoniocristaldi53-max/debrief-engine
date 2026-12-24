@@ -442,6 +442,10 @@ scarti:
   sintesi_casi_esclusione: "randomi[sz]ed (controlled )?trials?|\\bRCTs?\\b"
   # 01/12/2026: studio preclinico (1 parola nel titolo o 2 nell'abstract, senza grande coorte)
   preclinico_testo: "\\b(mice|mouse|murine|rats?|in vitro|cell lines?|organoids?|xenografts?|zebrafish|knock-?out|knock-?down|transgenic|in vivo models?|animal models?|porcine models?|swine)\\b"
+  # 24/12/2026, PMID 43233992 (ORACLE, Lancet Oncol, RCT su 240 pazienti con adiuvante guidato
+  # da organoidi): marcato preclinico per «organoid». Uno studio con registrazione in un registro
+  # di trial o con pazienti randomizzati è clinico e non prende il segnale.
+  preclinico_esclusione_clinica: "\\bNCT\\d{8}\\b|ClinicalTrials\\.gov|\\bChiCTR|\\bISRCTN|\\bEudraCT|\\bUMIN\\d|\\bDRKS\\d|\\bANZCTR|\\bpatients\\b[^.]{0,200}?\\b(randomly (assigned|allocated)|randomi[sz]ed)\\b|\\b(randomly (assigned|allocated)|randomi[sz]ed)\\b[^.]{0,40}?\\bpatients\\b"
   # 01/12/2026: consenso su una metrica, non su una pratica clinica -> segnale consenso_metrica,
   # senza il peso 1,2 delle linee guida (PMID 43111145, textbook oncologic outcome in CRS+HIPEC
   # da Delphi, 57,3). Vale solo se il titolo non contiene guideline/recommendations/position statement.
@@ -454,7 +458,11 @@ scarti:
   # di consenso e il punteggio prendeva solo il segnale video. Le parole di consenso senza
   # raccomandazioni di pratica (consenso_titolo) contano solo insieme a una metrica, e danno
   # consenso_metrica, mai il peso 1,2. Aggiunti gli strumenti di valutazione fra le metriche.
-  consenso_titolo: "\\b(expert consensus|consensus[- ]based|consensus (approach|study|meeting|process|panel|exercise|survey|project)|delphi)\\b"
+  # 24/12/2026, PMID 43234605 (Gut, «International consensus on the endoscopic detection, grading
+  # and evaluation of gastric intestinal metaplasia: EDGE consensus»): Delphi che definisce una
+  # stadiazione, nessun segnale. Aggiunti «international/global/multinational consensus» e
+  # «consensus on», sempre solo insieme a una metrica.
+  consenso_titolo: "\\b(expert consensus|(international|global|multinational|multisociety|multidisciplinary) consensus|consensus on|consensus[- ]based|consensus (approach|study|meeting|process|panel|exercise|survey|project)|delphi)\\b"
   consenso_metrica_titolo: "\\b(minimum (core )?data ?sets?|core data ?sets?|data ?sets?|reporting (standards?|items?)|textbook (oncologic(al)? )?outcomes?|core outcome sets?|outcome measures?|quality (indicators?|metrics?|measures?)|benchmarks?|benchmarking|scores?|scoring|definitions?|classifications?|terminology|nomenclature|grading|assessment tools?|rating scales?)\\b"
   segnali_editoriali:    # non scartano: marcano per il riordino del modello
     "Case Reports": case_report

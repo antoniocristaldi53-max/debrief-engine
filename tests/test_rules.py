@@ -1361,3 +1361,56 @@ def test_esclusioni_pmid_allargano_la_finestra(monkeypatch):
     assert out["scalino_giorni"] == 7 and out["tentativi_scalini"][0]["esclusi_pertinenza"] == 1
     assert "43223298" not in {a["pmid"] for a in out["articoli"] + out["riserve"]}
     assert "43223298" in res["esclusi_pertinenza"]
+
+
+CASI_24_12 = json.loads((pathlib.Path(__file__).parent / "dati" / "casi_2026-12-24.json").read_text())
+
+
+def caso24(pmid):
+    r = {**CASI_24_12[pmid], "autori": [], "revisione_paritaria": True}
+    r["segnali"] = rules.segnali(r, CFG)
+    return r
+
+
+def test_rct_con_organoidi_non_e_preclinico_e_conta_i_randomizzati():
+    # PMID 43233992 (ORACLE): preclinico per «organoid» e n_pazienti = 564 arruolati
+    r = caso24("43233992")
+    assert "preclinico" not in r["segnali"]
+    assert rules.n_pazienti(r, CFG) == 240 and rules.n_campione(r)[0] == 564
+    # lo studio sul ratto resta preclinico («randomly divided», nessun paziente)
+    assert "preclinico" in caso24("43229121")["segnali"]
+    sg = rec("Patient-derived organoids predict response",
+             abstract="Methods: 80 patients were randomly assigned to organoid-guided therapy. "
+                      "Organoid cultures were established from biopsies.")["segnali"]
+    assert "preclinico" not in sg
+    assert "preclinico" in rec("Organoid models of colorectal cancer",
+                               abstract="Organoid lines and mice xenografts were studied.")["segnali"]
+
+
+def test_randomizzati_dopo_lo_screening():
+    t = "Of 412 patients screened, 160 patients were randomly assigned (80 vs 80). Results: x."
+    assert rules.n_pazienti(rec("Trial", abstract=t)) == 160
+
+
+def test_volume_annuo_non_e_il_campione():
+    # PMID 43233396 (SMART, BJS): «at 100 cases/year» dava 100 su 20 pazienti
+    r = caso24("43233396")
+    assert rules.n_pazienti(r, CFG) == 20
+    assert "piccola_serie" in r["segnali"]
+
+
+def test_sottogruppo_confermato_dalle_percentuali():
+    # PMID 43233364 (redo-IPAA): «Among 258 redo IPAA procedures, 14 patients (5.4%)» → 14
+    assert rules.n_pazienti(caso24("43233364"), CFG) == 14
+    # esito sul totale: le percentuali successive non hanno 30 come denominatore
+    t = ("Among 300 hepatectomies, 30 patients (10%) required reoperation. "
+         "Bile leak occurred in 45 patients (15%).")
+    assert rules.n_pazienti(rec("Cohort", abstract=t)) == 300
+
+
+def test_consenso_internazionale_su_una_stadiazione_e_consenso_metrica():
+    # PMID 43234605 (EDGE, Gut): Delphi su grading della metaplasia, nessun segnale
+    sg = caso24("43234605")["segnali"]
+    assert "consenso_metrica" in sg and "linea_guida_da_titolo" not in sg
+    assert not {"consenso_metrica", "linea_guida_da_titolo"} & set(
+        rec("International consensus on the management of acute appendicitis")["segnali"])
