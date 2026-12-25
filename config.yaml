@@ -38,6 +38,9 @@ formula:
     # di revisione sistematica premiava la sintesi di casi aneddotici: stessa penalità dei case
     # report. Con 0,75 scendono a 24,4 e 26,6. Riconoscimento in rules.segnali (sintesi_casi).
     sintesi_casi: 0.75
+    # 25/12/2026: testo d'opinione senza dati (PMID 43235034, Colorectal Dis, 47,3 senza penalità):
+    # stessa penalità delle revisioni narrative. Riconoscimento in rules.segnali (commento).
+    commento: 0.85
   # 09/12/2026: un caso singolo presentato come video chirurgico. Il video-caso RAMPS + TME
   # (PMID 43147414, Ann Surg Oncol, tier 1) con la sola penalità case_report (0,75) restava al
   # rank 1 del colon-retto (59,5) sopra tre studi clinici (40,3-40,7); il redattore lo ha messo
@@ -423,6 +426,18 @@ scarti:
   # narrative review uses a recent systematic review as an evidence map». Il segnale
   # revisione_sistematica diventa revisione_narrativa (× 0,85), salvo che sia anche Meta-Analysis.
   revisione_narrativa_dichiarata: "\\b(this|the present|our|a|we (conducted|performed|undertook|present) a)\\s+(structured\\s+|critical\\s+|comprehensive\\s+)?narrative review\\b"
+  # 25/12/2026: rassegna dichiarata senza PublicationType Review né abstract strutturato. PMID
+  # 43240275 (Surgery, «We summarize several existing qualitative research studies», 53,9, rank 1
+  # colon-retto, nessun segnale). Vale solo se l'abstract non ha un campione leggibile: «we
+  # reviewed 120 patients» resta uno studio originale.
+  revisione_narrativa_riassunto: "\\b(we|this (review|article|paper|chapter))\\s+(summari[sz]e[sd]?|review(s|ed)?|discuss(es|ed)?|examine[sd]?|explore[sd]?|highlight(s|ed)?|outline[sd]?)\\b.{0,80}?\\b(studies|literature|evidence|research|publications|trials)\\b"
+  # 25/12/2026: testo d'opinione (segnale commento, × 0,85). PMID 43235034 (Colorectal Dis,
+  # editoriale sulle tecniche per la fistola anale, solo «Journal Article», 536 caratteri senza
+  # numeri). Abstract non strutturato, fra abstract_breve_caratteri e questo massimo, senza cifre.
+  commento_abstract_max: 800
+  # sezioni dell'abstract in qualunque grafia («Methods:», «RESULTS:»): un testo con sezioni non è
+  # un commento
+  commento_sezioni: "\\b(background|introduction|aims?|objectives?|methods?|results?|conclusions?)\\s*:"
   # 08/12/2026: rassegna critica dichiarata, anche senza PublicationType Review. PMID 43147417
   # (Ann Surg Oncol, TNT nel retto con metastasi epatiche sincrone, 60,1, rank 2): «We critically
   # reviewed prospective single-arm studies and retrospective surgical cohorts», solo «Journal

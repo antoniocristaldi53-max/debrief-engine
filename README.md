@@ -331,3 +331,21 @@ Dalle note delle edizioni del 17, 18, 20, 21 e 22/12 (proposte dichiarate in «n
 - **Impatto** su 798 record reali (pool del 22/12 e casi citati): cambiano 15 valori, tutti nella
   direzione della nota; l'ordine delle top-7 del 22/12 non cambia. Test: 9 nuovi (`test_*` del 22/12),
   fra cui il controllo che ogni area con scalini oltre 14 giorni abbia la query supplementare.
+
+## Rassegne senza Review, frequenze «1 su N», commenti (25/12/2026)
+
+Nell'edizione del 25/12 il redattore ha segnalato tre errori del motore:
+
+- **Rassegna senza PublicationType Review né abstract strutturato** (`revisione_narrativa_riassunto`):
+  «We summarize several existing qualitative research studies» (PMID 43240275, Surgery) era rank 1
+  del colon-retto a 53,9 senza segnali; ora `revisione_narrativa` (45,8). Vale solo con abstract non
+  strutturato e nessun campione leggibile («we reviewed 120 patients» resta uno studio).
+- **Frequenze e stime di popolazione nella numerosità**: «1 in 20,000 women with an ostomy» dava
+  n_pazienti = 20.000 e `grande_coorte` (PMID 43237062, Am Surg, NIS). Tolta la frequenza emergeva un
+  secondo errore: «1 million people» valeva 1 (moltiplicatore non letto) e dava `piccola_serie`.
+  «1 in N» e «N million/billion» non sono più candidati: per questo lavoro n_pazienti è nullo.
+- **Commento senza dati** (segnale `commento`, × 0,85 come le revisioni narrative): abstract non
+  strutturato, fra 40 e `commento_abstract_max` (800) caratteri, senza cifre né sezioni, fuori dai
+  tipi già riconosciuti. PMID 43235034 (Colorectal Dis, «Innovation or White Noise?»): 47,3 → 40,2.
+- **Impatto**: sul pool del 25/12 cambiano solo i tre lavori citati; sui pool del 18 e del 21/12
+  (89 record in top-7 e riserve) nessun segnale cambia. Test: 3 nuovi (`test_*` del 25/12).

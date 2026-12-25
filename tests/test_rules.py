@@ -1414,3 +1414,51 @@ def test_consenso_internazionale_su_una_stadiazione_e_consenso_metrica():
     assert "consenso_metrica" in sg and "linea_guida_da_titolo" not in sg
     assert not {"consenso_metrica", "linea_guida_da_titolo"} & set(
         rec("International consensus on the management of acute appendicitis")["segnali"])
+
+
+CASI_25_12 = json.loads((pathlib.Path(__file__).parent / "dati" / "casi_2026-12-25.json").read_text())
+
+
+def caso25(pmid):
+    r = {**CASI_25_12[pmid], "autori": [], "revisione_paritaria": True}
+    r["segnali"] = rules.segnali(r, CFG)
+    return r
+
+
+def test_rassegna_senza_review_ne_abstract_strutturato_e_revisione_narrativa():
+    # PMID 43240275 (Surgery, ricerca qualitativa): nessun segnale, 53,9, rank 1 colon-retto
+    r = caso25("43240275")
+    assert "revisione_narrativa" in r["segnali"]
+    assert rules.punteggio(r, 2.0, 3, NOW, CFG)["penalita_tipo"] == 0.85
+    # uno studio originale con campione resta tale
+    sg = rec("Outcomes of hernia repair",
+             abstract="We reviewed 120 patients and summarized the published literature on mesh.")["segnali"]
+    assert "revisione_narrativa" not in sg
+    # la rassegna già marcata via PublicationType Review non cambia
+    assert "revisione_narrativa" in caso25("43237394")["segnali"]
+
+
+def test_frequenza_uno_su_n_non_e_il_campione():
+    # PMID 43237062 (Am Surg, NIS): «1 in 20,000 women with an ostomy» dava 20.000 e grande_coorte
+    r = caso25("43237062")
+    # né 20.000 (la frequenza) né 1 («1 million people»): nessun campione leggibile
+    assert rules.n_pazienti(r, CFG) is None
+    assert not {"grande_coorte", "piccola_serie"} & set(r["segnali"])
+    t = "Methods: 450 patients were included. Inguinal hernia affects one in 4 men."
+    assert rules.n_pazienti(rec("Cohort", abstract=t)) == 450
+    # il registro propensity-matched resta una grande coorte
+    r = caso25("43240276")
+    assert rules.n_pazienti(r, CFG) == 224728 and "grande_coorte" in r["segnali"]
+
+
+def test_commento_senza_dati():
+    # PMID 43235034 (Colorectal Dis, editoriale sulle tecniche per la fistola anale): nessun segnale
+    r = caso25("43235034")
+    assert "commento" in r["segnali"]
+    assert rules.punteggio(r, 2.0, 7, NOW, CFG)["penalita_tipo"] == 0.85
+    # il caso clinico didattico resta case_report, non commento
+    sg = caso25("43237252")["segnali"]
+    assert "case_report" in sg and "commento" not in sg
+    # un abstract breve con numeri o strutturato non è un commento
+    assert "commento" not in rec("Short study", abstract="Of 40 patients, 12 healed.")["segnali"]
+    assert "commento" not in rec("Short study")["segnali"]

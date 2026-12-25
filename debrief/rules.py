@@ -192,6 +192,16 @@ def _numeri_con_unita(text: str, con_posizione: bool = False,
                     v = round(_intero(m.group(1)) * 100 / p)
                     vals.append((v, m.start(), m.end(), m.group(0)) if con_posizione else v)
             continue
+        # 25/12/2026, PMID 43237062 (Am Surg, gravidanza e stomia, NIS): «1 in 20,000 women with
+        # an ostomy become pregnant» dava n_pazienti = 20.000 e il segnale grande_coorte. «1 in N»
+        # è una frequenza citata in introduzione, non il campione.
+        if re.search(r"\b(?:1|one)\s+(?:in|out of|of every)\s*$", pre):
+            continue
+        # stesso PMID: tolta la frequenza, «Between 750,000 and 1 million people» dava 1 (il
+        # moltiplicatore non è letto) e il segnale piccola_serie. «N million/billion» è una stima
+        # di popolazione o un campione pesato, non i pazienti analizzati.
+        if re.match(r"\S+\s+(?:million|billion)\b", m.group(0), re.I):
+            continue
         if re.search(r"\b(per|every)\s*$", pre) \
                 or re.search(r"\b(nearly|approximately|about|around|roughly)\s*$", pre):
             continue
@@ -647,6 +657,33 @@ def segnali(rec: dict, cfg: dict) -> list[str]:
             and (not re.search(s["abstract_strutturato"], rec["abstract"])
                  or re.search(s["revisione_narrativa_metodi"], rec["abstract"], re.I)):
         out.append("revisione_narrativa")
+    # 25/12/2026, PMID 43240275 (Surgery, ricerca qualitativa e decisione condivisa, 53,9, rank 1
+    # colon-retto): rassegna senza PublicationType Review né abstract strutturato («We summarize
+    # several existing qualitative research studies»), nessun segnale. Con abstract non strutturato,
+    # nessun campione leggibile e una frase che dichiara di riassumere o discutere studi o
+    # letteratura è una revisione narrativa.
+    testi = {"metanalisi", "revisione_sistematica", "revisione_narrativa", "rct", "case_report",
+             "linea_guida", "linea_guida_da_titolo", "consenso_metrica"}
+    non_strutturato = not re.search(s["abstract_strutturato"], rec["abstract"])
+    if not testi & set(out) and non_strutturato and s.get("revisione_narrativa_riassunto") \
+            and re.search(s["revisione_narrativa_riassunto"], rec["abstract"], re.I) \
+            and not re.search(s["revisione_sistematica_testo"],
+                              f'{rec["titolo_en"]} {rec["abstract"]}', re.I) \
+            and n_campione(rec)[0] is None:
+        out.append("revisione_narrativa")
+    # 25/12/2026, PMID 43235034 (Colorectal Dis, «The Proliferation of Techniques: Innovation or
+    # White Noise?», 47,3, rank 2 proctologia): testo d'opinione indicizzato solo come Journal
+    # Article, nessun segnale. Abstract breve, non strutturato e senza un solo numero, fuori dai
+    # tipi già riconosciuti e senza segni di trial: segnale commento.
+    ab = rec["abstract"].strip()
+    if not (testi | {"video", "sintesi_congresso"}) & set(out) and non_strutturato \
+            and s.get("commento_abstract_max") \
+            and cfg["formula"]["abstract_breve_caratteri"] <= len(ab) <= s["commento_abstract_max"] \
+            and not re.search(r"\d", ab) \
+            and not re.search(s["commento_sezioni"], ab, re.I) \
+            and not any(t.startswith("Clinical Trial") for t in rec["tipi"]) \
+            and not re.search(s["trial_testo"], ab, re.I):
+        out.append("commento")
     # 01/12/2026: numerosità (vedi n_pazienti e formula.numerosita)
     nf = cfg["formula"].get("numerosita") or {}
     n = n_pazienti(rec, cfg)
