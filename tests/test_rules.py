@@ -1462,3 +1462,34 @@ def test_commento_senza_dati():
     # un abstract breve con numeri o strutturato non è un commento
     assert "commento" not in rec("Short study", abstract="Of 40 patients, 12 healed.")["segnali"]
     assert "commento" not in rec("Short study")["segnali"]
+
+
+def test_quasi_randomizzato_non_e_rct():
+    # PMID 43130814 (Hernia, 26/12/2026): PublicationType Randomized Controlled Trial ma
+    # «prospective quasi-randomized study», allocazione alternata
+    ab = ("PURPOSE: x. METHODS: This prospective quasi-randomized study included 285 consecutive "
+          "patients undergoing emergency exploratory laparotomy who were allocated in an alternating "
+          "sequential form to receive conventional fascia closure (CFC, n = 144), and modified fascia "
+          "closure (MFC, n = 141). RESULTS: y.")
+    tit = ("Evaluation of modified far-near-near-far fascia closure technique after emergency "
+           "exploratory laparotomy: a prospective quasi-randomized study.")
+    r = rec(tit, abstract=ab, tipi=("Journal Article", "Randomized Controlled Trial"))
+    assert "quasi_randomizzato" in r["segnali"] and "rct" not in r["segnali"]
+    assert rules.punteggio(r, 2.0, 7, NOW, CFG)["penalita_tipo"] == 1.0
+    # piccolo studio ad allocazione alternata: niente piccola_serie, come un RCT
+    r = rec("Closure trial", abstract="METHODS: 40 patients were alternately allocated to A or B. "
+                                      "RESULTS: z.", tipi=("Journal Article", "Randomized Controlled Trial"))
+    assert "quasi_randomizzato" in r["segnali"] and "piccola_serie" not in r["segnali"]
+    # un RCT vero resta rct; una metanalisi che cita studi quasi-randomizzati non cambia
+    assert "rct" in rec("Trial", abstract="METHODS: 200 patients were randomly assigned. RESULTS: z.",
+                        tipi=("Journal Article", "Randomized Controlled Trial"))["segnali"]
+    sg = rec("Mesh: a meta-analysis", abstract="Randomized and quasi-randomized trials were included.",
+             tipi=("Journal Article", "Meta-Analysis"))["segnali"]
+    assert "quasi_randomizzato" not in sg
+
+
+def test_eso_gastrico_scalino_a_21_giorni():
+    # 26/12/2026: eso-gastrico vuoto al tetto dei 14 giorni (78 in finestra, 65 già usciti)
+    assert CFG["aree"]["eso-gastrico"]["scalini"][-1] == 21
+    assert "eso-gastrico" in CFG["query"]["supplementare"]
+    assert set(CFG["query"]["supplementare"]["eso-gastrico"]) <= set(CFG["riviste"])

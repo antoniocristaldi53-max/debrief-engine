@@ -189,6 +189,16 @@ query:
                   "Ann Surg Treat Res", "Ann Gastroenterol Surg", "BMC Surg", "Am Surg", "ANZ J Surg",
                   "Can J Surg", "Ann R Coll Surg Engl", "J Robot Surg",
                   "J Laparoendosc Adv Surg Tech A", "J Surg Res"]
+    # 26/12/2026: eso-gastrico con scalino a 21 giorni (il 26/12 vuoto al tetto dei 14 giorni:
+    # 78 in finestra, 13 scarti, 65 già usciti). Riviste esofago-gastriche, bariatriche e generaliste.
+    eso-gastrico: ["Gastric Cancer", "Dis Esophagus", "Obes Surg", "Surg Obes Relat Dis",
+                   "Gastroenterology", "Gut", "Lancet Gastroenterol Hepatol", "Ann Surg", "Br J Surg",
+                   "JAMA Surg", "BJS Open", "Ann Surg Oncol", "Eur J Surg Oncol", "J Surg Oncol",
+                   "Surg Oncol", "J Gastrointest Surg", "J Am Coll Surg", "Surgery", "Am J Surg",
+                   "World J Surg", "Surg Endosc", "Langenbecks Arch Surg", "Updates Surg", "Int J Surg",
+                   "Ann Surg Treat Res", "Ann Gastroenterol Surg", "BMC Surg", "Am Surg", "ANZ J Surg",
+                   "Can J Surg", "Ann R Coll Surg Engl", "J Robot Surg",
+                   "J Laparoendosc Adv Surg Tech A", "J Surg Res"]
     parete: ["Hernia", "Surg Endosc", "BJS Open", "Ann Surg", "Br J Surg", "JAMA Surg",
              "Am J Surg", "J Am Coll Surg", "World J Surg", "Langenbecks Arch Surg",
              "Updates Surg", "Int J Surg", "Surgery",
@@ -300,7 +310,8 @@ aree:
                     ileocolic interposition, colon conduit, colonic conduit]
   eso-gastrico:
     label: "Esofago-gastrico"
-    scalini: [3, 7, 10, 14]
+    # 26/12/2026: scalino aggiuntivo a 21 giorni (vedi query.supplementare.eso-gastrico)
+    scalini: [3, 7, 10, 14, 21]
     termini:
       1.0: [esophagectomy, gastrectomy, gastric cancer, esophageal cancer,
             gastroesophageal junction, bariatric, sleeve gastrectomy, gastric bypass,
@@ -446,6 +457,11 @@ scarti:
   revisione_critica: "\\b(we|this (article|review|paper|study))\\s+critically\\s+(review(ed|s)?|apprais(ed|es)|examin(ed|es)|evaluat(ed|es)|discuss(ed|es))\\b.{0,80}?\\b(studies|literature|evidence|trials|cohorts|data|publications|series|reports)\\b"
   # 01/12/2026: trial prospettici esenti dalla penalità piccola_serie anche senza PublicationType
   # (PMID 43112243, fase II FLOT su 54 pazienti, promosso dal redattore)
+  # 26/12/2026, PMID 43130814 (Hernia, chiusura far-near-near-far dopo laparotomia d'urgenza):
+  # indicizzato come Randomized Controlled Trial ma «prospective quasi-randomized study»,
+  # allocazione alternata. Segnale quasi_randomizzato al posto di rct: stesso trattamento
+  # (studio clinico, niente piccola_serie né preclinico), nessuna penalità, marca per il riordino.
+  quasi_randomizzato_testo: "\\b(quasi|pseudo)[- ]?randomi[sz](ed|ation)\\b|\\balternat(e|ing|ely)\\b[^.]{0,40}?\\b(allocat|assign)|\\b(allocat|assign)\\w*\\b[^.]{0,40}?\\balternat(e|ing|ely)\\b"
   trial_testo: "randomly (assigned|allocated)|were randomi[sz]ed|phase (I{1,3}|[123])\\b|single-arm|pilot trial"
   # 15/12/2026: sintesi di casi. Una revisione sistematica o metanalisi (non di RCT) è marcata
   # sintesi_casi se il campione aggregato (n_pazienti) è sotto piccola_serie_max; se n_pazienti

@@ -590,6 +590,13 @@ def segnali(rec: dict, cfg: dict) -> list[str]:
     out = sorted({v for k, v in cfg["scarti"]["segnali_editoriali"].items() if k in rec["tipi"]})
     s = cfg["scarti"]
     titolo = rec["titolo_en"]
+    # 26/12/2026, PMID 43130814: studio quasi-randomizzato (allocazione alternata) indicizzato come
+    # RCT. Segnale quasi_randomizzato al posto di rct; nelle regole seguenti conta come rct.
+    if s.get("quasi_randomizzato_testo") \
+            and not {"metanalisi", "revisione_sistematica"} & set(out) \
+            and re.search(s["quasi_randomizzato_testo"], f'{titolo} {rec["abstract"]}', re.I):
+        out = [x for x in out if x != "rct"] + ["quasi_randomizzato"]
+    rct = {"rct", "quasi_randomizzato"} & set(out)
     # 10/12/2026: metanalisi e revisione sistematica dichiarate nel titolo ma indicizzate solo come
     # Review (PMID 43160374, J Gastrointest Surg, «Systematic Review and Meta-Analysis of Randomized
     # controlled Trials», segnali vuoti). Il segnale non cambia lo score: marca per il riordino ed
@@ -639,7 +646,8 @@ def segnali(rec: dict, cfg: dict) -> list[str]:
         if n_tot is None or n_tot <= s.get("case_report_sezione_n_max", 4):
             out.append("case_report")
     # 08/12/2026: rassegna critica dichiarata anche senza PublicationType Review
-    if not {"metanalisi", "revisione_sistematica", "revisione_narrativa", "rct"} & set(out) \
+    if not {"metanalisi", "revisione_sistematica", "revisione_narrativa", "rct",
+             "quasi_randomizzato"} & set(out) \
             and s.get("revisione_critica") \
             and re.search(s["revisione_critica"], rec["abstract"], re.I) \
             and not re.search(s["revisione_sistematica_testo"],
@@ -663,6 +671,7 @@ def segnali(rec: dict, cfg: dict) -> list[str]:
     # nessun campione leggibile e una frase che dichiara di riassumere o discutere studi o
     # letteratura è una revisione narrativa.
     testi = {"metanalisi", "revisione_sistematica", "revisione_narrativa", "rct", "case_report",
+             "quasi_randomizzato",
              "linea_guida", "linea_guida_da_titolo", "consenso_metrica"}
     non_strutturato = not re.search(s["abstract_strutturato"], rec["abstract"])
     if not testi & set(out) and non_strutturato and s.get("revisione_narrativa_riassunto") \
@@ -692,7 +701,7 @@ def segnali(rec: dict, cfg: dict) -> list[str]:
         if grande:
             out.append("grande_coorte")
         elif n is not None and n < nf["piccola_serie_max"] \
-                and not {"rct", "metanalisi", "revisione_sistematica"} & set(out) \
+                and not {"rct", "quasi_randomizzato", "metanalisi", "revisione_sistematica"} & set(out) \
                 and not any(t.startswith("Clinical Trial") for t in rec["tipi"]) \
                 and not re.search(s["revisione_sistematica_testo"] + "|" + s["trial_testo"],
                                   f'{rec["titolo_en"]} {rec["abstract"]}', re.I):
@@ -712,7 +721,7 @@ def segnali(rec: dict, cfg: dict) -> list[str]:
         # scelto su organoidi prendeva «preclinico» (× 0,75) per la parola «organoid». Uno studio
         # clinico (RCT, PublicationType Clinical Trial, registrazione in un registro di trial, o
         # pazienti randomizzati) non è preclinico anche se usa organoidi o modelli.
-        clinico = "rct" in out or any(t.startswith("Clinical Trial") for t in rec["tipi"]) \
+        clinico = bool(rct) or any(t.startswith("Clinical Trial") for t in rec["tipi"]) \
             or bool(s.get("preclinico_esclusione_clinica")
                     and re.search(s["preclinico_esclusione_clinica"], ab, re.I))
         if not grande and not clinico and (len(re.findall(s["preclinico_testo"], tit, re.I)) >= 1

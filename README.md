@@ -349,3 +349,20 @@ Nell'edizione del 25/12 il redattore ha segnalato tre errori del motore:
   tipi già riconosciuti. PMID 43235034 (Colorectal Dis, «Innovation or White Noise?»): 47,3 → 40,2.
 - **Impatto**: sul pool del 25/12 cambiano solo i tre lavori citati; sui pool del 18 e del 21/12
   (89 record in top-7 e riserve) nessun segnale cambia. Test: 3 nuovi (`test_*` del 25/12).
+
+## Quasi-randomizzati e scalino eso-gastrico a 21 giorni (26/12/2026)
+
+Dall'edizione del 26/12:
+
+- **Studi quasi-randomizzati** (`quasi_randomizzato_testo`): PMID 43130814 (Hernia, chiusura
+  far-near-near-far dopo laparotomia d'urgenza) era indicizzato come Randomized Controlled Trial e
+  prendeva il segnale `rct`, ma è un «prospective quasi-randomized study» con allocazione alternata.
+  Se titolo o abstract dichiarano quasi/pseudo-randomizzazione o allocazione alternata, il segnale
+  diventa `quasi_randomizzato`. Lo score non cambia (il segnale `rct` non ha mai avuto un peso): il
+  segnale serve al riordino editoriale e, come `rct`, esenta da `piccola_serie` e `preclinico`.
+  Le metanalisi che includono studi quasi-randomizzati non prendono il segnale.
+- **Eso-gastrico con scalino a 21 giorni** e query supplementare eso-gastrica, sullo schema di HPB
+  e colon-retto: il 26/12 l'area era vuota al tetto dei 14 giorni (78 in finestra, 13 scarti, 65 già
+  usciti). Rilanciato sul pool del 26/12 il motore allarga a 21 giorni ma resta a 0 selezionabili
+  (119 in finestra, 17 scarti, 102 già usciti): nel periodo festivo il pool è esaurito anche a 21 giorni.
+- Test: 2 nuovi (`test_quasi_randomizzato_non_e_rct`, `test_eso_gastrico_scalino_a_21_giorni`).
