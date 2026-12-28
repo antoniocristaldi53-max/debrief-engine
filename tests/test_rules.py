@@ -1493,3 +1493,32 @@ def test_eso_gastrico_scalino_a_21_giorni():
     assert CFG["aree"]["eso-gastrico"]["scalini"][-1] == 21
     assert "eso-gastrico" in CFG["query"]["supplementare"]
     assert set(CFG["query"]["supplementare"]["eso-gastrico"]) <= set(CFG["riviste"])
+
+
+def test_coppie_di_interventi_non_sono_pazienti_appaiati():
+    # PMID 43139491 (Can J Surg, 28/12/2026): «24 pairs of the most common abdominal surgeries»
+    # dava n_pazienti = 48 e piccola_serie; il campione sono i 51.445 interventi
+    ab = ("METHODS: We analyzed provincial billing data from British Columbia over an 8-year period, "
+          "including 24 pairs of the most common abdominal surgeries performed both open and "
+          "laparoscopically. RESULTS: We included data from 30\u00a0207 open and 21\u00a0238 "
+          "laparoscopic surgeries. Open surgery had an odds ratio of 3.51.")
+    r = rec("Open vs laparoscopic surgery and later adhesiolysis", abstract=ab, rivista="Can J Surg")
+    assert rules.n_campione(r) == (51445, None)
+    assert rules.n_pazienti(r, CFG) == 51445
+    assert "piccola_serie" not in r["segnali"] and "grande_coorte" in r["segnali"]
+
+
+@pytest.mark.parametrize("testo,appaiati", [
+    ("After propensity score matching, 300 pairs were analysed.", 600),
+    ("Matching yielded 120 pairs of patients.", 240),
+])
+def test_coppie_di_pazienti_restano_appaiate(testo, appaiati):
+    assert rules.n_campione(rec("Study.", abstract=testo))[1] == appaiati
+
+
+@pytest.mark.parametrize("testo,atteso", [
+    ("RESULTS: We included 45 open and 30 laparoscopic repairs.", 75),
+    ("RESULTS: 12 male and 8 female patients were treated.", 20),
+])
+def test_due_gruppi_uniti_da_and(testo, atteso):
+    assert rules.n_campione(rec("Study.", abstract=testo))[0] == atteso

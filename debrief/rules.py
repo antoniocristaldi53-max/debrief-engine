@@ -92,6 +92,9 @@ _UNITA = (r"patients|participants|subjects|individuals|cases|procedures|operatio
           # «1,479 postoperative studies», e n_pazienti prendeva «Two patients» (i falsi negativi)
           r"esophagrams|esophagograms|oesophagograms|(?:postoperative|contrast|imaging|"
           r"radiographic|radiologic|fluoroscopic) studies|"
+          # 28/12/2026, PMID 43139491 (Can J Surg, aperta vs laparoscopica in British Columbia):
+          # «30 207 open and 21 238 laparoscopic surgeries» non era un'unità
+          r"surgeries|"
           r"Canadians|Americans|Europeans|Koreans|Japanese|Chinese|Danes|Swedes|Norwegians|Finns")
 _DEMONIMI = r"Canadians|Americans|Europeans|Koreans|Japanese|Chinese|Danes|Swedes|Norwegians|Finns"
 _TEMPO = r"(?:months?|years?|days?|weeks?|hours?|minutes?|mg|ml|cm|mm|kg|%)"
@@ -135,8 +138,23 @@ _FRAZIONE = re.compile(r"\(\s*(" + _CIFRE + r")\s*/\s*(" + _CIFRE + r")\s*\)")
 _FRAZIONE_PERC = re.compile(r"(?<![\d/.,])(" + _CIFRE + r")\s*/\s*(" + _CIFRE
                             + r")\s*\(\s*\d+(?:[.,]\d+)?\s*%")
 # appaiamento: frasi con matching/PSM/pairs, esclusa la parte «before matching»
-_APPAIAMENTO = re.compile(r"match(?:ed|ing)|\bPSM\b|\bpairs\b|\bIPTW\b", re.I)
-_COPPIE = re.compile(r"(" + _CIFRE + r")\s+(?:well-)?(?:matched\s+)?pairs\b", re.I)
+# 28/12/2026, PMID 43139491 (Can J Surg, 51.445 interventi): «including 24 pairs of the most common
+# abdominal surgeries performed both open and laparoscopically» dava n_pazienti = 48 e il segnale
+# piccola_serie. «pairs of» seguito entro cinque parole da interventi, tecniche, centri o variabili
+# è un insieme di categorie confrontate, non coppie di pazienti appaiati.
+_COPPIE_DI_CATEGORIE = (r"(?!\s+of\s+(?:[A-Za-z-]+\s+){0,5}?(?:surger|procedur|operation|intervention|"
+                        r"technique|approach|hospital|cent(?:er|re)|institution|code|variable|"
+                        r"diagnos|condition))")
+_APPAIAMENTO = re.compile(r"match(?:ed|ing)|\bPSM\b|\bpairs\b" + _COPPIE_DI_CATEGORIE + r"|\bIPTW\b",
+                          re.I)
+_COPPIE = re.compile(r"(" + _CIFRE + r")\s+(?:well-)?(?:matched\s+)?pairs\b" + _COPPIE_DI_CATEGORIE,
+                     re.I)
+# stesso PMID: «data from 30 207 open and 21 238 laparoscopic surgeries» dava solo il secondo
+# braccio. Due numeri con un aggettivo ciascuno, uniti da «and» e seguiti dall'unità, valgono come
+# candidato somma (il totale resta il massimo dei candidati).
+_DUE_GRUPPI_E = re.compile(
+    r"(?<![\d.,/])(" + _CIFRE + r")\s+(?!" + _TEMPO + r"\b)([A-Za-z-]+)\s+and\s+(" + _CIFRE + r")\s+"
+    + _CONSECUTIVI + _INTERMEDIE + r"(?:" + _UNITA + r")\b(?!-)", re.I)
 _OGNI_GRUPPO = re.compile(_NUM + r"\s+(?:[A-Za-z-]+\s+){0,4}?(?:in each (?:group|cohort|arm)\b|each\b)", re.I)
 
 
@@ -403,6 +421,7 @@ def n_campione(rec: dict) -> tuple[int | None, int | None]:
             if not (rassegna and _UNITA_BIBLIOGRAFICHE.search(frammento))]
     vals += [_intero(m.group(1)) + _intero(m.group(2)) for m in _BRACCI_CONFRONTO.finditer(text)]
     vals += _casi_e_controlli(text)
+    vals += [_intero(m.group(1)) + _intero(m.group(3)) for m in _DUE_GRUPPI_E.finditer(text)]
     for m in [*_FRAZIONE.finditer(text), *_FRAZIONE_PERC.finditer(text)]:
         if _frazione_linfonodale(text, m):
             continue
